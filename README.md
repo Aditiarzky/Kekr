@@ -1,0 +1,32 @@
+# UMKM Digital Radar
+
+Kerangka monorepo pnpm untuk React SPA + Hono di Cloudflare Workers, Turso/libSQL, paket helper bersama, dan runner Node.js 22.
+
+## Mulai lokal
+
+Panduan setup layanan, database (melalui Turso Web; Turso CLI/WSL hanya alternatif), lokasi file environment, menjalankan lokal, dan deploy tersedia di [docs/SETUP-DEPLOY.md](./docs/SETUP-DEPLOY.md).
+
+Ringkas: pasang Node.js 22+ dan pnpm, jalankan `pnpm install`, siapkan Turso dan `apps/app/.dev.vars`, lalu `pnpm dev`.
+Uji API di `http://localhost:5173/api/health` dan koneksi database di `http://localhost:5173/api/health/database`.
+
+## Database dan rahasia
+
+- `0001_init.sql` adalah skema database lengkap awal dan tetap menjadi referensi migrasi.
+- `apps/app/src/worker/db/schema.ts` memetakan tabel inti runner/job yang dipakai kode saat ini. Perbarui Drizzle schema ketika tabel lain mulai dipakai.
+- Gunakan `pnpm db:generate` untuk membuat migrasi Drizzle. Jangan meng-commit `.dev.vars`, `.env`, atau token.
+- Drizzle Kit membaca `apps/app/.env` (template: `apps/app/.env.example`); Worker lokal membaca `apps/app/.dev.vars`.
+- Jalankan `pnpm seed:regions` untuk membangun helper bersama lalu menghasilkan `seed/regions.sql`.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, dan `ADMIN_EMAIL` telah dicantumkan sebagai konfigurasi awal; alur OAuth dan sesi belum dipasang.
+
+## Runner
+
+Salin `apps/runner/.env.example` ke `apps/runner/.env`, isi URL API, ID, dan token runner (token mentah hanya di laptop; simpan hash SHA-256-nya di tabel `runners`). Jalankan dengan `pnpm runner`.
+
+Klien API runner menyediakan operasi heartbeat, claim, complete, dan fail. Proses runner sengaja belum mulai mengambil job sampai adapter Docker untuk `gosom/google-maps-scraper` tersedia; pengiriman hasil/enrichment dan login Google juga belum diimplementasikan.
+
+## Struktur
+
+- `apps/app`: UI React, Worker Hono, konfigurasi Wrangler, Drizzle.
+- `apps/runner`: klien API dan loop polling Node.
+- `packages/shared`: normalisasi wilayah dan klasifikasi website lintas aplikasi.
+- `0001_init.sql`, `runner-api.md`, `REQUIREMENT.md`: referensi skema dan requirement.

@@ -1,0 +1,22 @@
+{
+  "name": "umkm-digital-radar",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.29.3",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @umkm-radar/app dev",
+    "build": "pnpm --filter @umkm-radar/shared build && pnpm --filter @umkm-radar/app build",
+    "test": "pnpm --filter @umkm-radar/shared test",
+    "typecheck": "pnpm -r typecheck",
+    "db:generate": "pnpm --filter @umkm-radar/app db:generate",
+    "db:migrate": "pnpm --filter @umkm-radar/app db:migrate",
+    "seed:regions": "pnpm --filter @umkm-radar/shared build && node seed-regions.mjs",
+    "runner": "pnpm --filter @umkm-radar/runner start"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
