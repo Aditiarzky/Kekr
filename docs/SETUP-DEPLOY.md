@@ -243,7 +243,15 @@ Langkah tersebut belum menghasilkan scraper yang berfungsi sampai adapter dan en
 
 Sebelum migrasi produksi, buat cadangan database dan tinjau SQL yang akan dijalankan.
 
-## 10. Pemeriksaan dan pemecahan masalah
+## Struktur kode
+
+Kode mengikuti pemisahan MVC yang disesuaikan untuk API + SPA:
+
+- Backend: `src/worker/routes/` menghubungkan URL ke controller; `controllers/` membentuk respons HTTP; `services/` menangani autentikasi dan aturan bisnis; `models/` menjadi repository query Drizzle; `db/schema.ts` mendefinisikan model tabel.
+- Frontend: `src/react-app/api/` memanggil API; `models/` memuat tipe data; `controllers/` (custom hooks) mengelola query/state; `views/` merender UI.
+- `src/worker/app.ts` dan `src/react-app/main.tsx` hanya menjadi composition/bootstrap entry point.
+
+## 11. Pemeriksaan dan pemecahan masalah
 
 | Gejala                                            | Pemeriksaan                                                                                                              |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -258,7 +266,7 @@ Sebelum migrasi produksi, buat cadangan database dan tinjau SQL yang akan dijala
 | Runner keluar dengan pesan adapter belum tersedia | Ini kondisi yang diharapkan pada kerangka sekarang; integrasi scraper belum dibuat.                                          |
 | Login Google tidak dapat dimulai                  | OAuth dan endpoint autentikasi belum diimplementasikan.                                                                      |
 
-## 11. Checklist sebelum produksi
+## 12. Checklist sebelum produksi
 
 - [ ] Ganti dan simpan semua rahasia hanya melalui Wrangler secrets / pengelola rahasia.
 - [ ] Terapkan dan verifikasi skema database pada database produksi.

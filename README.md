@@ -30,3 +30,12 @@ Klien API runner menyediakan operasi heartbeat, claim, complete, dan fail. Prose
 - `apps/runner`: klien API dan loop polling Node.
 - `packages/shared`: normalisasi wilayah dan klasifikasi website lintas aplikasi.
 - `0001_init.sql`, `runner-api.md`, `REQUIREMENT.md`: referensi skema dan requirement.
+
+## Pola struktur aplikasi
+
+Kode aplikasi dipisah menurut peran agar mudah dikembangkan:
+
+- Backend Hono: `routes/` menerima request, `controllers/` menangani HTTP, `services/` memuat aturan bisnis, `models/` berisi query repository, dan `db/schema.ts` mendefinisikan tabel Drizzle.
+- Frontend React: `api/` memanggil endpoint, `models/` mendefinisikan tipe data, `controllers/` mengelola state/query UI, dan `views/` merender tampilan.
+
+Ini pendekatan MVC yang disesuaikan untuk API Hono dan SPA React, bukan MVC server-rendered klasik.
