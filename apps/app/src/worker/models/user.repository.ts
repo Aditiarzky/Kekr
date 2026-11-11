@@ -1,0 +1,73 @@
+import { and, eq, inArray } from "drizzle-orm";
+import type { Database } from "../db/index.js";
+import { users } from "../db/schema.js";
+
+export type GoogleUserRecord = {
+  sub: string;
+  email: string;
+  name: string;
+  picture: string | null;
+};
+
+export async function findUserByGoogleSub(db: Database, googleSub: string) {
+  return db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.googleSub, googleSub))
+    .get();
+}
+
+export async function updateUserPurpose(db: Database, userId: number, purpose: string) {
+  const result = await db
+    .update(users)
+    .set({ purpose })
+    .where(and(eq(users.id, userId), inArray(users.status, ["pending", "approved"])))
+    .run();
+  return result.rowsAffected;
+}
+
+export async function findOrCreateGoogleUser(
+  db: Database,
+  identity: GoogleUserRecord,
+  adminEmail?: string,
+) {
+  const normalizedAdminEmail = adminEmail?.trim().toLowerCase();
+  const isInitialAdmin = Boolean(normalizedAdminEmail) &&
+    identity.email.toLowerCase() === normalizedAdminEmail;
+  const existing = await findUserByGoogleSub(db, identity.sub);
+  if (existing) {
+    if (isInitialAdmin) await ensureInitialAdmin(db, existing.id);
+    return existing;
+  }
+
+  try {
+    const created = await db
+      .insert(users)
+      .values({
+        googleSub: identity.sub,
+        email: identity.email,
+        name: identity.name,
+        avatarUrl: identity.picture,
+        ...(isInitialAdmin ? { role: "admin", status: "approved" } : {}),
+      })
+      .returning({ id: users.id })
+      .get();
+    return created;
+  } catch {
+    // Concurrent callbacks can race on the unique Google subject constraint.
+    const concurrent = await findUserByGoogleSub(db, identity.sub);
+    if (concurrent) {
+      if (isInitialAdmin) await ensureInitialAdmin(db, concurrent.id);
+      return concurrent;
+    }
+    throw new Error("Google user record could not be created.");
+  }
+}
+
+async function ensureInitialAdmin(db: Database, userId: number) {
+  await db
+    .update(users)
+    .set({ role: "admin", status: "approved" })
+    .where(eq(users.id, userId))
+    .run();
+}

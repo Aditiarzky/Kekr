@@ -2,7 +2,7 @@
 
 Panduan ini untuk kerangka UMKM Digital Radar di Windows. Aplikasi dan Wrangler bisa dijalankan dari PowerShell; **Turso CLI dijalankan dari WSL**. Perintah PowerShell dijalankan dari root repository `D:\projects\Kekr`, kecuali disebutkan lain.
 
-> **Status implementasi:** panduan ini menyiapkan SPA, API health check, Worker, database, callback OAuth Google, dan sesi dasar. Persetujuan akun, API pengguna/admin, penyimpanan hasil scraper, dan adapter Docker scraper belum diimplementasikan. Runner saat ini sengaja berhenti dengan pesan bahwa adapter scraper belum tersedia.
+> **Status implementasi:** panduan ini menyiapkan SPA, API health check, Worker, database, callback OAuth Google, sesi, pembuatan admin awal, profil dasar, dan logout. UI status/persetujuan akun, API bisnis pengguna/admin, penyimpanan hasil scraper, dan adapter Docker scraper belum diimplementasikan. Runner saat ini sengaja berhenti dengan pesan bahwa adapter scraper belum tersedia.
 
 ## 1. Prasyarat
 
@@ -115,9 +115,9 @@ Setelah mendapatkan URL dan token di Turso Web, simpan nilai itu sesuai proses p
 
 | Lokasi | Pemakai | Nilai |
 |---|---|---|
-| `apps/app/.dev.vars` | Worker saat development lokal | Database dan OAuth: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET` |
+| `apps/app/.dev.vars` | Worker saat development lokal | Database dan OAuth: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET`, `ADMIN_EMAIL` |
 | `apps/app/.env` | Drizzle Kit (generate/migrate) | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` |
-| Cloudflare Worker bindings/secrets | Worker setelah deploy | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET` |
+| Cloudflare Worker bindings/secrets | Worker setelah deploy | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET`, `ADMIN_EMAIL` |
 | `apps/runner/.env` | Runner lokal (belum berfungsi karena adapter scraper belum ada) | `API_BASE_URL`, `RUNNER_ID`, `RUNNER_TOKEN`, `SCRAPER_MODE`, `JOB_POLL_SECONDS` |
 | `.env.example` | Tidak dipakai otomatis | Template nama variabel tanpa secret nyata |
 
@@ -149,6 +149,7 @@ Isi `TURSO_DATABASE_URL` dan `TURSO_AUTH_TOKEN` di `apps/app/.env` dengan kreden
    GOOGLE_CLIENT_SECRET=client-secret-dari-google
    GOOGLE_REDIRECT_URI=http://localhost:5173/api/auth/google/callback
    SESSION_SECRET=nilai-acak-minimal-32-byte
+   ADMIN_EMAIL=alamat-email-admin
    ```
 
    Ini file untuk aplikasi/Worker lokal, **bukan** file runner. Tidak perlu tanda kutip. Hapus baris runner dari salinan template bila tidak dipakai.
@@ -196,6 +197,7 @@ pnpm --filter @umkm-radar/app exec wrangler secret put TURSO_AUTH_TOKEN
 pnpm --filter @umkm-radar/app exec wrangler secret put GOOGLE_CLIENT_ID
 pnpm --filter @umkm-radar/app exec wrangler secret put GOOGLE_CLIENT_SECRET
 pnpm --filter @umkm-radar/app exec wrangler secret put SESSION_SECRET
+pnpm --filter @umkm-radar/app exec wrangler secret put ADMIN_EMAIL
 ```
 
 Atur `GOOGLE_REDIRECT_URI` sebagai Worker variable melalui Cloudflare/Wrangler. Verifikasi nama Worker `umkm-digital-radar` dan URI pada konfigurasi/akun yang dipilih.
@@ -229,6 +231,8 @@ Login menggunakan `GET /api/auth/google` dan callback `GET /api/auth/google/call
 6. Untuk membuka login bagi pengguna umum, selesaikan status consent screen sesuai ketentuan Google.
 
 Callback yang gagal mengarahkan ke `/login?error=login_failed`; halaman menampilkan pesan gagal dan tombol untuk mencoba lagi. Callback berhasil membuat atau menemukan akun dasar, membuat sesi acak yang hanya disimpan hash-nya di database, lalu mengarahkan ke `/`.
+
+Akun baru biasa berstatus `pending`; email yang cocok dengan `ADMIN_EMAIL` (tanpa membedakan kapitalisasi) mendapat role `admin` dan status `approved`. Atur `ADMIN_EMAIL` sebelum login pertama. `GET /api/auth/me` mengembalikan profil/status akun, `PATCH /api/auth/profile` menyimpan tujuan penggunaan yang wajib dan maksimal 1.000 karakter, dan `POST /api/auth/logout` mencabut sesi. Perubahan profil dan logout dilindungi pemeriksaan CSRF berbasis origin; endpoint yang membutuhkan persetujuan harus memakai middleware `requireApprovedAccount`.
 
 ## 8. Runner dan Docker (belum siap dijalankan)
 

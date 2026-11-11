@@ -7,6 +7,7 @@ export type Bindings = {
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_REDIRECT_URI?: string;
   SESSION_SECRET?: string;
+  ADMIN_EMAIL?: string;
   ASSETS: Fetcher;
 };
 
@@ -15,5 +16,13 @@ export type AppEnv = {
   Variables: {
     db: Database;
     runnerId: string;
+    authUser: {
+      id: number;
+      email: string;
+      name: string;
+      role: string;
+      status: string;
+      purpose: string | null;
+    };
   };
 };

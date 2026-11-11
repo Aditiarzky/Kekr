@@ -150,6 +150,6 @@ View ← Controller hook ← API client ← Hono API
 
 ## Catatan kondisi kode
 
-Pemisahan ini adalah pola target dan sudah dipakai pada health check serta sebagian endpoint runner. Beberapa kode autentikasi yang sudah ada masih menggabungkan operasi route, query, dan alur callback dalam `routes/auth.routes.ts`; saat mengembangkan fitur auth berikutnya, pecah secara bertahap ke controller/service/repository tanpa mengubah perilaku login. Hindari refactor besar yang tidak diperlukan untuk fitur tersebut.
+Pemisahan ini dipakai pada health check, endpoint runner, dan alur OAuth/sesi. Route auth hanya memasang middleware database dan meneruskan endpoint ke controller; controller menangani cookie dan redirect; service mengorkestrasi OAuth, pembuatan akun dasar, serta sesi; repository memuat query pengguna dan sesi.
 
 Runner (`apps/runner/src`) adalah proses background Node.js dan memiliki alur kerja sendiri. `packages/shared/src` berisi kode murni lintas aplikasi. Keduanya tidak perlu dipaksa mengikuti folder MVC web.
