@@ -2,7 +2,7 @@
 
 Panduan ini untuk kerangka UMKM Digital Radar di Windows. Aplikasi dan Wrangler bisa dijalankan dari PowerShell; **Turso CLI dijalankan dari WSL**. Perintah PowerShell dijalankan dari root repository `D:\projects\Kekr`, kecuali disebutkan lain.
 
-> **Status implementasi:** panduan ini menyiapkan SPA, API health check, Worker, database, callback OAuth Google, sesi, pembuatan admin awal, profil dasar, dan logout. UI status/persetujuan akun, API bisnis pengguna/admin, penyimpanan hasil scraper, dan adapter Docker scraper belum diimplementasikan. Runner saat ini sengaja berhenti dengan pesan bahwa adapter scraper belum tersedia.
+> **Status implementasi:** panduan ini menyiapkan SPA, API health check, Worker, database, callback OAuth Google, sesi, pembuatan admin awal, profil dasar, logout, dan layar status akun. Panel admin persetujuan, API bisnis pengguna, penyimpanan hasil scraper, dan adapter Docker scraper belum diimplementasikan. Runner saat ini sengaja berhenti dengan pesan bahwa adapter scraper belum tersedia.
 
 ## 1. Prasyarat
 

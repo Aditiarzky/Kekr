@@ -1,8 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { HomePage } from './views/HomePage.js';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AccountPage } from './views/AccountPage.js';
 import { LoginPage } from './views/LoginPage.js';
 import './styles.css';
 
@@ -14,7 +14,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="*" element={<HomePage />} />
+          <Route path="/profile" element={<AccountPage forceProfile />} />
+          <Route path="/" element={<AccountPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>
