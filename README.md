@@ -12,9 +12,10 @@ Uji API di `http://localhost:5173/api/health` dan koneksi database di `http://lo
 
 ## Database dan rahasia
 
-- `0001_init.sql` adalah skema database lengkap awal dan tetap menjadi referensi migrasi.
-- `apps/app/src/worker/db/schema.ts` memetakan tabel inti runner/job yang dipakai kode saat ini. Perbarui Drizzle schema ketika tabel lain mulai dipakai.
-- Gunakan `pnpm db:generate` untuk membuat migrasi Drizzle. Jangan meng-commit `.dev.vars`, `.env`, atau token.
+- `apps/app/src/worker/db/schema.ts` memetakan semua 14 tabel; migrasi awal tersimpan di `migrations/generated/`.
+- Untuk database kosong, jalankan `pnpm db:migrate`. Untuk perubahan berikutnya, gunakan `pnpm db:generate`, tinjau SQL, lalu `pnpm db:migrate`.
+- Database yang sudah dibentuk memakai `0001_init.sql` harus di-baseline sebelum menerima migrasi awal Drizzle. Jangan jalankan migrasi awal pada database tersebut.
+- Jangan meng-commit `.dev.vars`, `.env`, atau token.
 - Drizzle Kit membaca `apps/app/.env` (template: `apps/app/.env.example`); Worker lokal membaca `apps/app/.dev.vars`.
 - Jalankan `pnpm seed:regions` untuk membangun helper bersama lalu menghasilkan `seed/regions.sql`.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, dan `ADMIN_EMAIL` telah dicantumkan sebagai konfigurasi awal; alur OAuth dan sesi belum dipasang.

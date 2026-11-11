@@ -52,6 +52,10 @@ Nama menu dashboard dapat berubah. Pastikan token dibatasi ke database yang bena
 
 ### 3.2 Pilih cara menerapkan skema
 
+**Pembaruan Sprint 1:** skema Drizzle kini mencakup semua 14 tabel. Alur untuk database kosong adalah `pnpm db:migrate` dari migrasi yang ditinjau di `migrations/generated/`; perubahan berikutnya memakai `pnpm db:generate` → review SQL → `pnpm db:migrate`. Migrasi awal juga mengisi settings dan categories bawaan. Seed wilayah tetap terpisah dan dapat diulang.
+
+Database yang sebelumnya dibentuk memakai `0001_init.sql` belum memiliki ledger Drizzle. Jangan jalankan migrasi awal pada database itu karena tabel akan duplikat. Baseline ledger perlu dilakukan sesudah membandingkan tabel, indeks, dan seed; sampai itu dikerjakan, migrasikan database kosong terpisah. SQL awal mempertahankan `COLLATE NOCASE` pada email dan urutan menurun pada indeks review/peluang, detail yang perlu dipertahankan secara manual saat meninjau migrasi berikutnya.
+
 Ada dua opsi, tetapi kondisi proyek saat ini membuat opsi awal lebih tepat:
 
 **Opsi A — gunakan berkas SQL awal (tersedia sekarang).** `0001_init.sql` berisi skema lengkap saat ini. Terapkan dari Turso Web jika dashboard menyediakan SQL editor yang menerima script tersebut. Jika tidak ada SQL editor atau script ditolak, gunakan `turso db shell` sebagai cara alternatif untuk eksekusi SQL.
@@ -233,6 +237,8 @@ Setelah adapter dibuat, langkah yang direncanakan adalah:
 Langkah tersebut belum menghasilkan scraper yang berfungsi sampai adapter dan endpoint penerima hasil diimplementasikan. Jangan membuat record runner/token untuk produksi sebelum alur itu tersedia.
 
 ## 9. Migrasi skema dan seed
+
+**Status Sprint 1:** semua 14 tabel sekarang dipetakan di schema Drizzle. `migrations/generated/0000_smiling_zodiak.sql` adalah migrasi awal tersimpan. Database lama dari `0001_init.sql` perlu baseline sebelum `db:migrate`; jangan jalankan migrasi awal langsung di sana.
 
 - `0001_init.sql` adalah skema awal lengkap yang harus diterapkan ke database baru.
 - `apps/app/src/worker/db/schema.ts` belum mencakup semua tabel di SQL awal.
