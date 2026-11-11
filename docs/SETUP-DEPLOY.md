@@ -2,7 +2,7 @@
 
 Panduan ini untuk kerangka UMKM Digital Radar di Windows. Aplikasi dan Wrangler bisa dijalankan dari PowerShell; **Turso CLI dijalankan dari WSL**. Perintah PowerShell dijalankan dari root repository `D:\projects\Kekr`, kecuali disebutkan lain.
 
-> **Status implementasi:** panduan ini menyiapkan SPA, API health check, Worker, dan database. Login Google, API aplikasi pengguna/admin, penyimpanan hasil scraper, dan adapter Docker scraper belum diimplementasikan. Runner saat ini sengaja berhenti dengan pesan bahwa adapter scraper belum tersedia. Jangan anggap aplikasi siap dipakai pengguna atau jalur scraping sudah berfungsi.
+> **Status implementasi:** panduan ini menyiapkan SPA, API health check, Worker, database, callback OAuth Google, dan sesi dasar. Persetujuan akun, API pengguna/admin, penyimpanan hasil scraper, dan adapter Docker scraper belum diimplementasikan. Runner saat ini sengaja berhenti dengan pesan bahwa adapter scraper belum tersedia.
 
 ## 1. Prasyarat
 
@@ -115,9 +115,9 @@ Setelah mendapatkan URL dan token di Turso Web, simpan nilai itu sesuai proses p
 
 | Lokasi | Pemakai | Nilai |
 |---|---|---|
-| `apps/app/.dev.vars` | Worker saat development lokal | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` |
+| `apps/app/.dev.vars` | Worker saat development lokal | Database dan OAuth: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET` |
 | `apps/app/.env` | Drizzle Kit (generate/migrate) | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` |
-| Cloudflare Worker secrets | Worker setelah deploy | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` |
+| Cloudflare Worker bindings/secrets | Worker setelah deploy | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET` |
 | `apps/runner/.env` | Runner lokal (belum berfungsi karena adapter scraper belum ada) | `API_BASE_URL`, `RUNNER_ID`, `RUNNER_TOKEN`, `SCRAPER_MODE`, `JOB_POLL_SECONDS` |
 | `.env.example` | Tidak dipakai otomatis | Template nama variabel tanpa secret nyata |
 
@@ -140,11 +140,15 @@ Isi `TURSO_DATABASE_URL` dan `TURSO_AUTH_TOKEN` di `apps/app/.env` dengan kreden
    Copy-Item .\.env.example .\apps\app\.dev.vars
    ```
 
-2. Buka `apps/app/.dev.vars` di editor dan ganti nilai placeholder dengan URL dan token yang didapat dari Turso:
+2. Buka `apps/app/.dev.vars` di editor dan isi kredensial Turso serta Google. `GOOGLE_REDIRECT_URI` lokal harus sama dengan URI yang didaftarkan di Google Cloud; `SESSION_SECRET` harus acak dan minimal 32 byte:
 
    ```dotenv
    TURSO_DATABASE_URL=libsql://nama-database-organisasi.turso.io
    TURSO_AUTH_TOKEN=token-yang-dihasilkan-turso
+   GOOGLE_CLIENT_ID=client-id-dari-google
+   GOOGLE_CLIENT_SECRET=client-secret-dari-google
+   GOOGLE_REDIRECT_URI=http://localhost:5173/api/auth/google/callback
+   SESSION_SECRET=nilai-acak-minimal-32-byte
    ```
 
    Ini file untuk aplikasi/Worker lokal, **bukan** file runner. Tidak perlu tanda kutip. Hapus baris runner dari salinan template bila tidak dipakai.
@@ -184,14 +188,17 @@ Untuk menguji koneksi database secara langsung, buka `http://localhost:5173/api/
 
 ### 6.2 Tambahkan rahasia produksi
 
-File `apps/app/.dev.vars` hanya untuk lokal dan **tidak ikut ter-upload saat deploy**. Daftarkan URL dan token secara terpisah sebagai secrets pada Worker Cloudflare. Dari PowerShell di root repo, jalankan perintah satu per satu; paste Database URL saat diminta untuk yang pertama, lalu token Turso untuk yang kedua:
+File `apps/app/.dev.vars` hanya untuk lokal dan **tidak ikut ter-upload saat deploy**. Daftarkan secret database, client ID/secret Google, dan `SESSION_SECRET` pada Worker. `GOOGLE_REDIRECT_URI` adalah binding konfigurasi eksplisit yang harus cocok persis dengan URI callback terdaftar.
 
 ```powershell
 pnpm --filter @umkm-radar/app exec wrangler secret put TURSO_DATABASE_URL
 pnpm --filter @umkm-radar/app exec wrangler secret put TURSO_AUTH_TOKEN
+pnpm --filter @umkm-radar/app exec wrangler secret put GOOGLE_CLIENT_ID
+pnpm --filter @umkm-radar/app exec wrangler secret put GOOGLE_CLIENT_SECRET
+pnpm --filter @umkm-radar/app exec wrangler secret put SESSION_SECRET
 ```
 
-Verifikasi nama Worker `umkm-digital-radar` pada konfigurasi Wrangler/akun yang dipilih. Rahasia Google OAuth dan sesi (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `ADMIN_EMAIL`) belum dibaca karena alur OAuth belum tersedia; menambahkannya tidak mengaktifkan login.
+Atur `GOOGLE_REDIRECT_URI` sebagai Worker variable melalui Cloudflare/Wrangler. Verifikasi nama Worker `umkm-digital-radar` dan URI pada konfigurasi/akun yang dipilih.
 
 ### 6.3 Build dan deploy
 
@@ -210,18 +217,18 @@ Setelah deploy selesai, gunakan URL `*.workers.dev` yang ditampilkan Wrangler da
 
 Untuk deploy perubahan berikutnya, ulangi `pnpm build` dan langkah deploy di atas. Jangan deploy hanya folder sumber tanpa menjalankan build.
 
-## 7. OAuth Google (persiapan untuk implementasi mendatang)
+## 7. OAuth Google
 
-Login belum tersedia saat ini. Setelah endpoint OAuth dibuat, setup manual yang diperlukan adalah:
+Login menggunakan `GET /api/auth/google` dan callback `GET /api/auth/google/callback`. Alur memakai Authorization Code + PKCE S256, state bertanda tangan yang diikat ke cookie browser, dan UserInfo Google untuk membaca `sub`, email terverifikasi, nama, serta foto.
 
 1. Buat project di Google Cloud Console.
 2. Konfigurasikan OAuth consent screen dengan scope dasar `openid`, `email`, dan `profile`.
 3. Buat OAuth Client ID bertipe **Web application**.
-4. Tambahkan origin lokal dan produksi yang sesuai serta redirect URI callback yang ditentukan implementasi, misalnya `http://localhost:5173/...` dan URL Worker produksi.
-5. Simpan client ID/secret sebagai Worker secrets, bukan di variabel frontend.
+4. Daftarkan redirect URI tepat `http://localhost:5173/api/auth/google/callback` untuk lokal dan `https://<worker-domain>/api/auth/google/callback` untuk produksi.
+5. Atur `GOOGLE_REDIRECT_URI` eksplisit pada setiap environment agar sama persis dengan URI terdaftar. Simpan client ID, client secret, dan `SESSION_SECRET` di Worker secrets, bukan di frontend.
 6. Untuk membuka login bagi pengguna umum, selesaikan status consent screen sesuai ketentuan Google.
 
-Path callback belum ditetapkan di kode saat ini. Jangan mendaftarkan URI perkiraan lalu menganggap login telah siap.
+Callback yang gagal mengarahkan ke `/login?error=login_failed`; halaman menampilkan pesan gagal dan tombol untuk mencoba lagi. Callback berhasil membuat atau menemukan akun dasar, membuat sesi acak yang hanya disimpan hash-nya di database, lalu mengarahkan ke `/`.
 
 ## 8. Runner dan Docker (belum siap dijalankan)
 

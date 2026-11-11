@@ -5,7 +5,7 @@ Kerangka monorepo pnpm untuk React SPA + Hono di Cloudflare Workers, Turso/libSQ
 ## Mulai lokal
 
 Panduan setup layanan, database (melalui Turso Web; Turso CLI/WSL hanya alternatif), lokasi file environment, menjalankan lokal, dan deploy tersedia di [docs/SETUP-DEPLOY.md](./docs/SETUP-DEPLOY.md).
-Roadmap sprint Scrum dan kriteria penerimaan tersedia di [docs/SPRINT-PLAN.md](./docs/SPRINT-PLAN.md).
+Roadmap sprint Scrum dan kriteria penerimaan tersedia di [docs/SPRINT-PLAN.md](./docs/SPRINT-PLAN.md). Panduan tujuan tiap folder MVC ada di [docs/MVC-GUIDE.md](./docs/MVC-GUIDE.md).
 
 Ringkas: pasang Node.js 22+ dan pnpm, jalankan `pnpm install`, siapkan Turso dan `apps/app/.dev.vars`, lalu `pnpm dev`.
 Uji API di `http://localhost:5173/api/health` dan koneksi database di `http://localhost:5173/api/health/database`.
@@ -18,13 +18,13 @@ Uji API di `http://localhost:5173/api/health` dan koneksi database di `http://lo
 - Jangan meng-commit `.dev.vars`, `.env`, atau token.
 - Drizzle Kit membaca `apps/app/.env` (template: `apps/app/.env.example`); Worker lokal membaca `apps/app/.dev.vars`.
 - Jalankan `pnpm seed:regions` untuk membangun helper bersama lalu menghasilkan `seed/regions.sql`.
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, dan `ADMIN_EMAIL` telah dicantumkan sebagai konfigurasi awal; alur OAuth dan sesi belum dipasang.
+- Login Google memakai Authorization Code + PKCE dan callback eksplisit dari `GOOGLE_REDIRECT_URI`; sesi acak disimpan sebagai hash. Secret OAuth hanya dikonfigurasi di Worker, bukan di SPA.
 
 ## Runner
 
 Salin `apps/runner/.env.example` ke `apps/runner/.env`, isi URL API, ID, dan token runner (token mentah hanya di laptop; simpan hash SHA-256-nya di tabel `runners`). Jalankan dengan `pnpm runner`.
 
-Klien API runner menyediakan operasi heartbeat, claim, complete, dan fail. Proses runner sengaja belum mulai mengambil job sampai adapter Docker untuk `gosom/google-maps-scraper` tersedia; pengiriman hasil/enrichment dan login Google juga belum diimplementasikan.
+Klien API runner menyediakan operasi heartbeat, claim, complete, dan fail. Proses runner sengaja belum mulai mengambil job sampai adapter Docker untuk `gosom/google-maps-scraper` tersedia; pengiriman hasil/enrichment dan UI persetujuan akun belum diimplementasikan.
 
 ## Struktur
 
@@ -35,9 +35,4 @@ Klien API runner menyediakan operasi heartbeat, claim, complete, dan fail. Prose
 
 ## Pola struktur aplikasi
 
-Kode aplikasi dipisah menurut peran agar mudah dikembangkan:
-
-- Backend Hono: `routes/` menerima request, `controllers/` menangani HTTP, `services/` memuat aturan bisnis, `models/` berisi query repository, dan `db/schema.ts` mendefinisikan tabel Drizzle.
-- Frontend React: `api/` memanggil endpoint, `models/` mendefinisikan tipe data, `controllers/` mengelola state/query UI, dan `views/` merender tampilan.
-
-Ini pendekatan MVC yang disesuaikan untuk API Hono dan SPA React, bukan MVC server-rendered klasik.
+Kode aplikasi mengikuti MVC yang disesuaikan untuk API Hono dan SPA React. Penjelasan fungsi folder dan alur request ada di [docs/MVC-GUIDE.md](./docs/MVC-GUIDE.md).

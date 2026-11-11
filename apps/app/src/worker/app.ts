@@ -4,6 +4,7 @@ import { createDatabase } from './db/index.js';
 import { healthRoutes } from './routes/health.routes.js';
 import { runnerRoutes } from './routes/runner.routes.js';
 import { isSupportedDatabaseUrl } from './services/health.service.js';
+import { authRoutes } from './routes/auth.routes.js';
 import type { AppEnv } from './types.js';
 
 const app = new Hono<AppEnv>().basePath('/api');
@@ -21,6 +22,7 @@ app.use('/runner/*', async (c, next) => {
 });
 
 app.route('/health', healthRoutes);
+app.route('/auth', authRoutes);
 app.route('/runner', runnerRoutes);
 
 app.onError((error, c) => {
