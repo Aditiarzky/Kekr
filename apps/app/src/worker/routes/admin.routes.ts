@@ -4,6 +4,7 @@ import { csrf } from "hono/csrf";
 import { createDatabase } from "../db/index.js";
 import { requireSession, requireAdmin } from "../services/auth-middleware.js";
 import type { AppEnv } from "../types.js";
+import { findAdminUsers } from "../controllers/admin.controlles.js";
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -24,5 +25,5 @@ adminRoutes.get("/health", (c) => {
 });
 
 adminRoutes.get("/users", (c) => {
-  return c.json({ success: true });
+  return findAdminUsers(c);
 });
