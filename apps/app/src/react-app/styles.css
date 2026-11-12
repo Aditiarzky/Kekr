@@ -1,47 +1,248 @@
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
   color: #172522;
   background: #f5f7f4;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
 
-* { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; }
-.page { min-height: 100vh; display: flex; flex-direction: column; }
-.topbar { height: 76px; display: flex; align-items: center; gap: 12px; padding: 0 clamp(24px, 8vw, 120px); border-bottom: 1px solid #e4e9e3; font-weight: 650; }
-.brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: white; background: #147d63; font-family: Georgia, serif; font-size: 22px; }
-.hero { width: min(760px, calc(100% - 48px)); margin: auto; padding: 100px 0; }
-.login-panel { width: min(520px, calc(100% - 48px)); margin: auto; padding: 80px 0; }
-.login-panel h1 { font-size: clamp(38px, 6vw, 54px); }
-.login-toast { margin: 24px 0; padding: 13px 16px; border: 1px solid #f0c5c1; border-radius: 10px; color: #8d2d28; background: #fff3f2; }
-.google-login { display: inline-flex; margin-top: 24px; padding: 13px 20px; border-radius: 10px; color: white; background: #147d63; font-weight: 650; text-decoration: none; }
-.google-login:hover { background: #106a55; }
-.account-panel { width: min(720px, calc(100% - 48px)); margin: auto; padding: 72px 0; }
-.account-panel h1 { font-size: clamp(36px, 6vw, 56px); }
-.account-copy { max-width: 620px; color: #61706b; font-size: 17px; line-height: 1.7; }
-.account-email { margin: 24px 0; color: #52615b; font-size: 14px; }
-.purpose-form { display: grid; gap: 10px; margin-top: 28px; }
-.purpose-form label { font-size: 14px; font-weight: 650; }
-.purpose-form textarea { width: 100%; resize: vertical; border: 1px solid #cbd6ce; border-radius: 10px; padding: 14px; color: #172522; background: white; font: inherit; line-height: 1.5; }
-.purpose-form textarea:focus { outline: 3px solid #b8e1d3; border-color: #147d63; }
-.field-meta { display: flex; justify-content: space-between; color: #78847f; font-size: 12px; }
-.account-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
-.primary-button, .secondary-button { min-height: 44px; border: 0; border-radius: 10px; padding: 0 18px; font: inherit; font-weight: 650; cursor: pointer; }
-.primary-button { color: white; background: #147d63; }
-.primary-button:hover:not(:disabled) { background: #106a55; }
-.secondary-button { color: #21463a; background: #e5eee8; }
-.secondary-button:hover:not(:disabled) { background: #d7e5dc; }
-.primary-button:disabled, .secondary-button:disabled, .text-button:disabled { cursor: not-allowed; opacity: .6; }
-.text-button, .text-link { border: 0; padding: 8px 4px; color: #147d63; background: transparent; font: inherit; font-weight: 650; text-decoration: underline; cursor: pointer; }
-.account-extra-action { margin-top: 20px; }
-.form-error { color: #8d2d28; font-size: 14px; }
-.form-success { color: #14654f; font-size: 14px; }
-.eyebrow { color: #147d63; font-size: 12px; letter-spacing: .16em; font-weight: 750; }
-h1 { max-width: 680px; margin: 18px 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(42px, 7vw, 68px); font-weight: 500; line-height: 1.05; letter-spacing: -.04em; }
-.intro { max-width: 590px; color: #61706b; font-size: 18px; line-height: 1.7; }
-.status-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 40px; padding: 16px 18px; border: 1px solid #e0e7e1; border-radius: 14px; background: white; font-size: 14px; }
-.status-dot { width: 9px; height: 9px; border-radius: 50%; background: #d29d40; }
-.status-dot.online { background: #1b9a72; }
-.status-note { flex-basis: 100%; padding-left: 19px; color: #78847f; }
-footer { padding: 24px clamp(24px, 8vw, 120px); color: #78847f; font-size: 12px; border-top: 1px solid #e4e9e3; }
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.topbar {
+  height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 clamp(24px, 8vw, 120px);
+  border-bottom: 1px solid #e4e9e3;
+  font-weight: 650;
+}
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: white;
+  background: #147d63;
+  font-family: Georgia, serif;
+  font-size: 22px;
+}
+.brand-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 11px;
+}
+.hero {
+  width: min(760px, calc(100% - 48px));
+  margin: auto;
+  padding: 100px 0;
+}
+.login-panel {
+  width: min(520px, calc(100% - 48px));
+  margin: auto;
+  padding: 80px 0;
+}
+.login-panel h1 {
+  font-size: clamp(38px, 6vw, 54px);
+}
+.login-toast {
+  margin: 24px 0;
+  padding: 13px 16px;
+  border: 1px solid #f0c5c1;
+  border-radius: 10px;
+  color: #8d2d28;
+  background: #fff3f2;
+}
+.google-login {
+  display: inline-flex;
+  margin-top: 24px;
+  padding: 13px 20px;
+  border-radius: 10px;
+  color: white;
+  background: #147d63;
+  font-weight: 650;
+  text-decoration: none;
+}
+.google-login:hover {
+  background: #106a55;
+}
+.account-panel {
+  width: min(720px, calc(100% - 48px));
+  margin: auto;
+  padding: 72px 0;
+}
+.account-panel h1 {
+  font-size: clamp(36px, 6vw, 56px);
+}
+.account-copy {
+  max-width: 620px;
+  color: #61706b;
+  font-size: 17px;
+  line-height: 1.7;
+}
+.account-email {
+  margin: 24px 0;
+  color: #52615b;
+  font-size: 14px;
+}
+.purpose-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 28px;
+}
+.purpose-form label {
+  font-size: 14px;
+  font-weight: 650;
+}
+.purpose-form textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid #cbd6ce;
+  border-radius: 10px;
+  padding: 14px;
+  color: #172522;
+  background: white;
+  font: inherit;
+  line-height: 1.5;
+}
+.purpose-form textarea:focus {
+  outline: 3px solid #b8e1d3;
+  border-color: #147d63;
+}
+.field-meta {
+  display: flex;
+  justify-content: space-between;
+  color: #78847f;
+  font-size: 12px;
+}
+.account-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+}
+.primary-button,
+.secondary-button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 18px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.primary-button {
+  color: white;
+  background: #147d63;
+}
+.primary-button:hover:not(:disabled) {
+  background: #106a55;
+}
+.secondary-button {
+  color: #21463a;
+  background: #e5eee8;
+}
+.secondary-button:hover:not(:disabled) {
+  background: #d7e5dc;
+}
+.primary-button:disabled,
+.secondary-button:disabled,
+.text-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.text-button,
+.text-link {
+  border: 0;
+  padding: 8px 4px;
+  color: #147d63;
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.account-extra-action {
+  margin-top: 20px;
+}
+.form-error {
+  color: #8d2d28;
+  font-size: 14px;
+}
+.form-success {
+  color: #14654f;
+  font-size: 14px;
+}
+.eyebrow {
+  color: #147d63;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  font-weight: 750;
+}
+h1 {
+  max-width: 680px;
+  margin: 18px 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(42px, 7vw, 68px);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+.intro {
+  max-width: 590px;
+  color: #61706b;
+  font-size: 18px;
+  line-height: 1.7;
+}
+.status-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 40px;
+  padding: 16px 18px;
+  border: 1px solid #e0e7e1;
+  border-radius: 14px;
+  background: white;
+  font-size: 14px;
+}
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d29d40;
+}
+.status-dot.online {
+  background: #1b9a72;
+}
+.status-note {
+  flex-basis: 100%;
+  padding-left: 19px;
+  color: #78847f;
+}
+footer {
+  padding: 24px clamp(24px, 8vw, 120px);
+  color: #78847f;
+  font-size: 12px;
+  border-top: 1px solid #e4e9e3;
+}

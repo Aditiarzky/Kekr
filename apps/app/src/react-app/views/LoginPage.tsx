@@ -6,8 +6,7 @@ export function LoginPage() {
   return (
     <main className="page">
       <header className="topbar">
-        <span className="brand-mark">R</span>
-        <span>UMKM Digital Radar</span>
+        <img src="/KekrIconT.svg" alt="Kekr Icon" className="brand-icon" />
       </header>
       <section className="login-panel">
         <p className="eyebrow">AKSES PENGGUNA</p>
