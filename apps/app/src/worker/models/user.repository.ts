@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, SQL } from "drizzle-orm";
 import type { Database } from "../db/index.js";
 import { users } from "../db/schema.js";
 
@@ -17,11 +17,17 @@ export async function findUserByGoogleSub(db: Database, googleSub: string) {
     .get();
 }
 
-export async function updateUserPurpose(db: Database, userId: number, purpose: string) {
+export async function updateUserPurpose(
+  db: Database,
+  userId: number,
+  purpose: string,
+) {
   const result = await db
     .update(users)
     .set({ purpose })
-    .where(and(eq(users.id, userId), inArray(users.status, ["pending", "approved"])))
+    .where(
+      and(eq(users.id, userId), inArray(users.status, ["pending", "approved"])),
+    )
     .run();
   return result.rowsAffected;
 }
@@ -32,7 +38,8 @@ export async function findOrCreateGoogleUser(
   adminEmail?: string,
 ) {
   const normalizedAdminEmail = adminEmail?.trim().toLowerCase();
-  const isInitialAdmin = Boolean(normalizedAdminEmail) &&
+  const isInitialAdmin =
+    Boolean(normalizedAdminEmail) &&
     identity.email.toLowerCase() === normalizedAdminEmail;
   const existing = await findUserByGoogleSub(db, identity.sub);
   if (existing) {
@@ -70,4 +77,29 @@ async function ensureInitialAdmin(db: Database, userId: number) {
     .set({ role: "admin", status: "approved" })
     .where(eq(users.id, userId))
     .run();
+}
+
+export async function findAdminUsers(
+  db: Database,
+  whereClause: SQL | undefined,
+  limit: number,
+) {
+  return db
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      avatarUrl: users.avatarUrl,
+      role: users.role,
+      status: users.status,
+      purpose: users.purpose,
+      reviewedAt: users.reviewedAt,
+      reviewedBy: users.reviewedBy,
+      reviewNote: users.reviewNote,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .where(whereClause)
+    .orderBy(desc(users.createdAt), desc(users.id))
+    .limit(limit);
 }

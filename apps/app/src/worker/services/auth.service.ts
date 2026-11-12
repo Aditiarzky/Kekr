@@ -76,7 +76,9 @@ export async function logout(db: Database, token?: string) {
 function requireInitialAdminEmail(value?: string): string {
   const email = value?.trim();
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error("ADMIN_EMAIL must be configured with a valid email address.");
+    throw new Error(
+      "ADMIN_EMAIL must be configured with a valid email address.",
+    );
   }
   return email;
 }

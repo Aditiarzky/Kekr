@@ -30,3 +30,10 @@ export const requireApprovedAccount: MiddlewareHandler<AppEnv> = async (c, next)
   }
   await next();
 };
+
+export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.get('authUser').role !== 'admin') {
+    return c.json({ error: 'Akses terbatas untuk admin.' }, 403);
+  }
+  await next();
+};

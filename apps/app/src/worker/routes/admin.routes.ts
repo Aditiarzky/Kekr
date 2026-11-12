@@ -1,0 +1,28 @@
+import { Hono } from "hono";
+import type { MiddlewareHandler } from "hono";
+import { csrf } from "hono/csrf";
+import { createDatabase } from "../db/index.js";
+import { requireSession, requireAdmin } from "../services/auth-middleware.js";
+import type { AppEnv } from "../types.js";
+
+export const adminRoutes = new Hono<AppEnv>();
+
+const requireDatabase: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const { TURSO_DATABASE_URL, TURSO_AUTH_TOKEN } = c.env;
+  if (!TURSO_DATABASE_URL || !TURSO_AUTH_TOKEN) {
+    return c.json({ error: "Database belum dikonfigurasi." }, 503);
+  }
+  c.set("db", createDatabase(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN));
+  await next();
+};
+
+adminRoutes.use("*", csrf());
+adminRoutes.use("*", requireDatabase, requireSession, requireAdmin);
+
+adminRoutes.get("/health", (c) => {
+  return c.json({ message: "Admin API healthy" });
+});
+
+adminRoutes.get("/users", (c) => {
+  return c.json({ success: true });
+});

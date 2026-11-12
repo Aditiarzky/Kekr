@@ -67,19 +67,25 @@ export async function googleCallbackController(c: Context<AppEnv>) {
 export function currentAccountController(c: Context<AppEnv>) {
   c.header("Cache-Control", "no-store");
   const { id, email, name, role, status, purpose } = c.get("authUser");
-  return c.json({ user: { id, email, name, role, status, purpose } });
+  return c.json({ ok: true, user: { id, email, name, role, status, purpose } });
 }
 
-export async function updatePurposeController(c: Context<AppEnv>, purpose: string) {
+export async function updatePurposeController(
+  c: Context<AppEnv>,
+  purpose: string,
+) {
   c.header("Cache-Control", "no-store");
   try {
     await updateAccountPurpose(c.get("db"), c.get("authUser"), purpose);
     return c.json({ ok: true, purpose });
   } catch (error) {
     if (error instanceof ProfileUpdateForbiddenError) {
-      return c.json({ error: "Akun ini tidak dapat mengubah profil." }, 403);
+      return c.json(
+        { ok: false, error: "Akun ini tidak dapat mengubah profil." },
+        403,
+      );
     }
-    return c.json({ error: "Profil gagal disimpan." }, 500);
+    return c.json({ ok: false, error: "Profil gagal disimpan." }, 500);
   }
 }
 
@@ -92,7 +98,10 @@ export async function logoutController(c: Context<AppEnv>) {
     return c.json({ error: "Sesi gagal diakhiri." }, 500);
   }
   deleteCookie(c, SESSION_COOKIE_NAME, {
-    path: "/", httpOnly: true, secure: true, sameSite: "Lax",
+    path: "/",
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
   });
   return c.json({ ok: true });
 }
