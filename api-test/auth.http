@@ -1,0 +1,33 @@
+@baseUrl = http://localhost:5173
+@sessionToken = 0dbe752a54791fb775bf58748fca2ff2347720b8b2331fcfae1d33b629a1ca08
+
+### Start Google OAuth in a browser to preserve the OAuth transaction cookie
+GET {{baseUrl}}/api/auth/google
+Accept: text/html
+
+### Get current signed-in account
+# @no-cookie-jar
+GET {{baseUrl}}/api/auth/me
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### Update current account purpose
+# @no-cookie-jar
+PATCH {{baseUrl}}/api/auth/profile
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+
+{
+  "purpose": "Riset dan pendampingan digital UMKM"
+}
+
+### Logout current session
+# @no-cookie-jar
+POST {{baseUrl}}/api/auth/logout
+Accept: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}

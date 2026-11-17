@@ -1,0 +1,73 @@
+@baseUrl = http://localhost:5173
+@runnerId = replace-with-registered-runner-id
+@runnerToken = replace-with-runner-token
+@jobId = 1
+
+### Runner heartbeat
+POST {{baseUrl}}/api/runner/heartbeat
+Authorization: Bearer {{runnerToken}}
+X-Runner-Id: {{runnerId}}
+Content-Type: application/json
+
+{
+  "version": "0.1.0"
+}
+
+### Claim the next queued job (204 means the queue is empty)
+POST {{baseUrl}}/api/runner/jobs/claim
+Authorization: Bearer {{runnerToken}}
+X-Runner-Id: {{runnerId}}
+Content-Type: application/json
+
+{}
+
+### Extend a job lease (seconds: 60-3600)
+POST {{baseUrl}}/api/runner/jobs/{{jobId}}/extend
+Authorization: Bearer {{runnerToken}}
+X-Runner-Id: {{runnerId}}
+Content-Type: application/json
+
+{
+  "seconds": 900
+}
+
+### Complete a running job
+POST {{baseUrl}}/api/runner/jobs/{{jobId}}/complete
+Authorization: Bearer {{runnerToken}}
+X-Runner-Id: {{runnerId}}
+Content-Type: application/json
+
+{
+  "result_count": 0
+}
+
+### Mark a running job failed (retryable only while attempts remain)
+POST {{baseUrl}}/api/runner/jobs/{{jobId}}/fail
+Authorization: Bearer {{runnerToken}}
+X-Runner-Id: {{runnerId}}
+Content-Type: application/json
+
+{
+  "error": "Manual API test",
+  "retryable": false
+}
+
+### Results endpoint is currently a documented 501 placeholder
+POST {{baseUrl}}/api/runner/jobs/{{jobId}}/results
+Authorization: Bearer {{runnerToken}}
+X-Runner-Id: {{runnerId}}
+Content-Type: application/json
+
+{
+  "places": []
+}
+
+### Enrichment endpoint is currently a documented 501 placeholder
+POST {{baseUrl}}/api/runner/jobs/{{jobId}}/enrichment
+Authorization: Bearer {{runnerToken}}
+X-Runner-Id: {{runnerId}}
+Content-Type: application/json
+
+{
+  "items": []
+}

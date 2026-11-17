@@ -1,6 +1,9 @@
 import { and, eq, lt, or, SQL } from "drizzle-orm";
 import { users } from "../db/schema";
-import { findAdminUsers } from "../models/user.repository";
+import {
+  findAdminUsers,
+  createAdminReviewRepo,
+} from "../models/user.repository";
 import { Database } from "../db";
 
 const VALID_STATUSES = ["pending", "approved", "rejected"] as const;
@@ -91,4 +94,30 @@ export async function getAdminUsers(query: adminUserQuery, db: Database) {
     nextCursor,
     hasNextPage,
   };
+}
+
+export async function createAdminReviewService(
+  db: Database,
+  userId: number,
+  decision: "approved" | "rejected",
+  reviewerId: number,
+  note: string | null,
+) {
+  if (!userId || !reviewerId) {
+    throw new Error("User ID and Reviewer ID must be provided");
+  }
+  if (decision !== "approved" && decision !== "rejected") {
+    throw new Error("Decision must be either 'approved' or 'rejected'");
+  }
+  if (note && note.length > 500) {
+    throw new Error("Note must be 500 characters or less");
+  }
+  const reviewResult = await createAdminReviewRepo(
+    db,
+    userId,
+    decision,
+    reviewerId,
+    note,
+  );
+  return reviewResult;
 }

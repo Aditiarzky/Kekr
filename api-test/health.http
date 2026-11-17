@@ -1,0 +1,9 @@
+@baseUrl = http://localhost:5173
+
+### API liveness (does not query Turso)
+GET {{baseUrl}}/api/health
+Accept: application/json
+
+### Database connectivity (runs SELECT 1 against Turso)
+GET {{baseUrl}}/api/health/database
+Accept: application/json

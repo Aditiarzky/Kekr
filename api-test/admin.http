@@ -1,0 +1,49 @@
+@baseUrl = http://localhost:5173
+@sessionToken = 0dbe752a54791fb775bf58748fca2ff2347720b8b2331fcfae1d33b629a1ca08
+@userId = 2
+
+### Admin API health (requires an approved admin session)
+# @no-cookie-jar
+GET {{baseUrl}}/api/admin/health
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### List pending users
+# @no-cookie-jar
+GET {{baseUrl}}/api/admin/users?status=pending&limit=20
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+  
+### List next page (replace cursor with data.nextCursor from previous response)
+# @no-cookie-jar
+GET {{baseUrl}}/api/admin/users?status=pending&limit=20&cursor=paste-nextCursor-here
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### Approve user
+# @no-cookie-jar
+PATCH {{baseUrl}}/api/admin/users/{{userId}}/review
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+
+{
+  "decision": "approved",
+  "note": "Disetujui untuk uji coba."
+}
+
+### Reject user
+# @no-cookie-jar
+PATCH {{baseUrl}}/api/admin/users/{{userId}}/review
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+
+{
+  "decision": "rejected",
+  "note": "Mohon lengkapi tujuan penggunaan."
+}

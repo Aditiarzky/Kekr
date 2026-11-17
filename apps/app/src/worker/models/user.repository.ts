@@ -103,3 +103,44 @@ export async function findAdminUsers(
     .orderBy(desc(users.createdAt), desc(users.id))
     .limit(limit);
 }
+
+export async function createAdminReviewRepo(
+  db: Database,
+  userId: number,
+  decision: "approved" | "rejected",
+  reviewerId: number,
+  note: string | null,
+) {
+  const user = await db
+    .select({ id: users.id, role: users.role })
+    .from(users)
+    .where(eq(users.id, userId))
+    .get();
+
+  if (user?.role === "admin") {
+    throw new Error("Cannot review an admin user.");
+  }
+
+  return db
+    .update(users)
+    .set({
+      status: decision,
+      reviewedAt: Date.now(),
+      reviewedBy: reviewerId,
+      reviewNote: note,
+    })
+    .where(eq(users.id, userId))
+    .returning({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      avatarUrl: users.avatarUrl,
+      role: users.role,
+      status: users.status,
+      purpose: users.purpose,
+      reviewedAt: users.reviewedAt,
+      reviewedBy: users.reviewedBy,
+      reviewNote: users.reviewNote,
+      createdAt: users.createdAt,
+    });
+}

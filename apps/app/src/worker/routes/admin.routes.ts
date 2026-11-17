@@ -4,7 +4,10 @@ import { csrf } from "hono/csrf";
 import { createDatabase } from "../db/index.js";
 import { requireSession, requireAdmin } from "../services/auth-middleware.js";
 import type { AppEnv } from "../types.js";
-import { findAdminUsers } from "../controllers/admin.controlles.js";
+import {
+  createAdminReview,
+  findAdminUsers,
+} from "../controllers/admin.controlles.js";
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -26,4 +29,8 @@ adminRoutes.get("/health", (c) => {
 
 adminRoutes.get("/users", (c) => {
   return findAdminUsers(c);
+});
+
+adminRoutes.patch("/users/:id/review", (c) => {
+  return createAdminReview(c);
 });

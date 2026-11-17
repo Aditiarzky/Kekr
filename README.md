@@ -5,7 +5,7 @@ Kerangka monorepo pnpm untuk React SPA + Hono di Cloudflare Workers, Turso/libSQ
 ## Mulai lokal
 
 Panduan setup layanan, database (melalui Turso Web; Turso CLI/WSL hanya alternatif), lokasi file environment, menjalankan lokal, dan deploy tersedia di [docs/SETUP-DEPLOY.md](./docs/SETUP-DEPLOY.md).
-Roadmap sprint Scrum dan kriteria penerimaan tersedia di [docs/SPRINT-PLAN.md](./docs/SPRINT-PLAN.md). Panduan tujuan tiap folder MVC ada di [docs/MVC-GUIDE.md](./docs/MVC-GUIDE.md).
+Roadmap sprint Scrum dan kriteria penerimaan tersedia di [docs/SPRINT-PLAN.md](./docs/SPRINT-PLAN.md). Panduan tujuan tiap folder MVC ada di [docs/MVC-GUIDE.md](./docs/MVC-GUIDE.md). Request pengujian API httpyac per layanan ada di [api-test/README.md](./api-test/README.md).
 
 Ringkas: pasang Node.js 22+ dan pnpm, jalankan `pnpm install`, siapkan Turso dan `apps/app/.dev.vars`, lalu `pnpm dev`.
 Uji API di `http://localhost:5173/api/health` dan koneksi database di `http://localhost:5173/api/health/database`.
