@@ -4,6 +4,7 @@ import {
   createAdminReviewService,
   getAdminUsers,
 } from "../services/admin.service";
+import { getAdminSettingsRepo } from "../models/setting.repository";
 
 export async function findAdminUsers(c: Context<AppEnv>) {
   try {
@@ -42,5 +43,16 @@ export async function createAdminReview(c: Context<AppEnv>) {
   } catch (error) {
     console.error("Error creating admin review:", error);
     return c.json({ ok: false, error: "Failed to create admin review" });
+  }
+}
+
+export async function getAdminSettings(c: Context<AppEnv>) {
+  try {
+    const db = c.get("db");
+    const settings = await getAdminSettingsRepo(db);
+    return c.json({ ok: true, data: settings });
+  } catch (error) {
+    console.error("Error fetching admin settings:", error);
+    return c.json({ ok: false, error: "Failed to fetch admin settings" });
   }
 }

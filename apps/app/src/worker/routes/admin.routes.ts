@@ -7,6 +7,7 @@ import type { AppEnv } from "../types.js";
 import {
   createAdminReview,
   findAdminUsers,
+  getAdminSettings,
 } from "../controllers/admin.controlles.js";
 
 export const adminRoutes = new Hono<AppEnv>();
@@ -33,4 +34,8 @@ adminRoutes.get("/users", (c) => {
 
 adminRoutes.patch("/users/:id/review", (c) => {
   return createAdminReview(c);
+});
+
+adminRoutes.get("/settings", (c) => {
+  return getAdminSettings(c);
 });

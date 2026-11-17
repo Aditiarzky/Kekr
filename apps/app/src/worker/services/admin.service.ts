@@ -109,9 +109,11 @@ export async function createAdminReviewService(
   if (decision !== "approved" && decision !== "rejected") {
     throw new Error("Decision must be either 'approved' or 'rejected'");
   }
+
   if (note && note.length > 500) {
     throw new Error("Note must be 500 characters or less");
   }
+
   const reviewResult = await createAdminReviewRepo(
     db,
     userId,
