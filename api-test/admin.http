@@ -47,3 +47,22 @@ Cookie: __Host-umkm_session={{sessionToken}}
   "decision": "rejected",
   "note": "Mohon lengkapi tujuan penggunaan."
 }
+
+### Get Admin Settings
+# @no-cookie-jar
+GET {{baseUrl}}/api/admin/settings
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### Update Admin Settings
+# @no-cookie-jar
+PUT {{baseUrl}}/api/admin/settings
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+
+{
+  "job.lease_secondss": 900
+}

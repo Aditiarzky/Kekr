@@ -5,6 +5,15 @@ import {
   createAdminReviewRepo,
 } from "../models/user.repository";
 import { Database } from "../db";
+import {
+  getAdminSettingsRepo,
+  updateAdminSettingsRepo,
+} from "../models/setting.repository";
+import {
+  ADMIN_SETTING_DEFINITIONS,
+  AdminSettingKey,
+  updateAdminSettingsSchema,
+} from "../util/setting-config";
 
 const VALID_STATUSES = ["pending", "approved", "rejected"] as const;
 const MAX_LIMIT = 50;
@@ -14,6 +23,10 @@ interface adminUserQuery {
   cursor?: string;
   limit?: number;
 }
+
+export type adminSettingsBody = {
+  [K in AdminSettingKey]?: number | string;
+};
 
 function encodeCursor(payload: {
   createdAt: Date;
@@ -122,4 +135,44 @@ export async function createAdminReviewService(
     note,
   );
   return reviewResult;
+}
+
+export async function getAdminSettingsService(db: Database) {
+  const rows = await getAdminSettingsRepo(db);
+  const dbMap = new Map(rows.map((row) => [row.key, row]));
+
+  const data = Object.entries(ADMIN_SETTING_DEFINITIONS).map(([key, def]) => {
+    const row = dbMap.get(key);
+    return {
+      key,
+      value: row ? Number(row.value) : def.default,
+      description: row ? row.description : def.description,
+      updatedAt: row ? row.updatedAt : null,
+    };
+  });
+  return data;
+}
+
+export async function updateAdminSettingsService(
+  db: Database,
+  settingsData: adminSettingsBody,
+) {
+  try {
+    const parsedData = updateAdminSettingsSchema.safeParse(settingsData);
+    if (!parsedData.success) {
+      throw new Error(parsedData.error.message);
+    }
+
+    const settingsToUpdate = Object.entries(parsedData.data).map(
+      ([key, value]) => ({
+        key: key as AdminSettingKey,
+        value: String(value), // Ensure value is a string for the repository
+      }),
+    );
+
+    const result = await updateAdminSettingsRepo(db, settingsToUpdate);
+    return result;
+  } catch (error) {
+    throw new Error("Invalid settings data");
+  }
 }

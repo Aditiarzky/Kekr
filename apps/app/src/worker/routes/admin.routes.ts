@@ -8,6 +8,7 @@ import {
   createAdminReview,
   findAdminUsers,
   getAdminSettings,
+  updateAdminSettings,
 } from "../controllers/admin.controlles.js";
 
 export const adminRoutes = new Hono<AppEnv>();
@@ -38,4 +39,8 @@ adminRoutes.patch("/users/:id/review", (c) => {
 
 adminRoutes.get("/settings", (c) => {
   return getAdminSettings(c);
+});
+
+adminRoutes.put("/settings", (c) => {
+  return updateAdminSettings(c);
 });

@@ -2,9 +2,10 @@ import { Context } from "hono";
 import { AppEnv } from "../types";
 import {
   createAdminReviewService,
+  getAdminSettingsService,
   getAdminUsers,
+  updateAdminSettingsService,
 } from "../services/admin.service";
-import { getAdminSettingsRepo } from "../models/setting.repository";
 
 export async function findAdminUsers(c: Context<AppEnv>) {
   try {
@@ -49,10 +50,22 @@ export async function createAdminReview(c: Context<AppEnv>) {
 export async function getAdminSettings(c: Context<AppEnv>) {
   try {
     const db = c.get("db");
-    const settings = await getAdminSettingsRepo(db);
+    const settings = await getAdminSettingsService(db);
     return c.json({ ok: true, data: settings });
   } catch (error) {
     console.error("Error fetching admin settings:", error);
     return c.json({ ok: false, error: "Failed to fetch admin settings" });
+  }
+}
+
+export async function updateAdminSettings(c: Context<AppEnv>) {
+  try {
+    const db = c.get("db");
+    const settingsData = await c.req.json();
+    const updatedSettings = await updateAdminSettingsService(db, settingsData);
+    return c.json({ ok: true, data: updatedSettings });
+  } catch (error) {
+    console.error("Error updating admin settings:", error);
+    return c.json({ ok: false, error: "Failed to update admin settings" });
   }
 }
