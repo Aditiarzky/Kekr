@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "pnpm --filter @umkm-radar/app dev",
     "build": "pnpm --filter @umkm-radar/shared build && pnpm --filter @umkm-radar/app build",
-    "test": "pnpm --filter @umkm-radar/shared test",
+    "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r typecheck",
     "db:generate": "pnpm --filter @umkm-radar/app db:generate",
     "db:migrate": "pnpm --filter @umkm-radar/app db:migrate",

@@ -1,0 +1,8 @@
+@baseUrl = http://localhost:5173
+@sessionToken = replace-with-approved-user-session-token
+
+### Get runner status (requires an approved account session)
+# @no-cookie-jar
+GET {{baseUrl}}/api/runner-status
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}

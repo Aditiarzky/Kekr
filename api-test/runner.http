@@ -1,6 +1,6 @@
 @baseUrl = http://localhost:5173
-@runnerId = replace-with-registered-runner-id
-@runnerToken = replace-with-runner-token
+@runnerId = laptop-utama
+@runnerToken = "token-runner-yang-terdaftar"
 @jobId = 1
 
 ### Runner heartbeat

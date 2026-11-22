@@ -65,6 +65,7 @@
 - Pengguna non-admin menerima `403` dari semua endpoint admin, meskipun dipanggil langsung.
 - Perubahan status akun dan pengaturan tersimpan dan berlaku pada request berikutnya.
 - Batas online/offline memakai nilai konfigurasi dan memiliki test batas waktu.
+- Status runner dapat diperiksa melalui API oleh akun approved dan ditampilkan pada halaman utama dengan waktu heartbeat terakhir.
 
 ## Sprint 4 — Antrean job dan runner end-to-end
 

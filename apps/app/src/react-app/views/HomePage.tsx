@@ -1,4 +1,5 @@
 import { useDatabaseHealth } from '../controllers/useDatabaseHealth.js';
+import { RunnerStatusPanel } from './RunnerStatusPanel.js';
 
 export function HomePage() {
   const health = useDatabaseHealth();
@@ -18,6 +19,7 @@ export function HomePage() {
           </span>
           {health.isError && <span className="status-note">Status: {health.error.message}. Periksa konfigurasi database Worker.</span>}
         </div>
+        <RunnerStatusPanel />
       </section>
       <footer>Data usaha bersumber dari informasi yang tampil secara publik.</footer>
     </main>

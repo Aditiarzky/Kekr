@@ -240,6 +240,73 @@ h1 {
   padding-left: 19px;
   color: #78847f;
 }
+.runner-status-panel {
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid #e0e7e1;
+  border-radius: 14px;
+  background: white;
+}
+.runner-status-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.runner-status-heading h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.runner-status-heading p,
+.runner-status-message {
+  margin: 8px 0 0;
+  color: #61706b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.runner-status-heading .secondary-button {
+  flex: 0 0 auto;
+}
+.runner-status-list {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.runner-status-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #edf0ed;
+}
+.runner-status-indicator {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #d29d40;
+}
+.runner-status-indicator.online {
+  background: #1b9a72;
+}
+.runner-status-details {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.runner-status-label.online {
+  color: #14654f;
+}
+.runner-status-label.offline {
+  color: #8d2d28;
+}
+.runner-status-last-seen {
+  color: #78847f;
+  font-size: 13px;
+}
 footer {
   padding: 24px clamp(24px, 8vw, 120px);
   color: #78847f;

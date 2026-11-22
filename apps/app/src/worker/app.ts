@@ -6,6 +6,7 @@ import { runnerRoutes } from './routes/runner.routes.js';
 import { isSupportedDatabaseUrl } from './services/health.service.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { adminRoutes } from './routes/admin.routes.js';
+import { runnerStatusRoutes } from './routes/runner-status.routes.js';
 import type { AppEnv } from './types.js';
 
 const app = new Hono<AppEnv>().basePath('/api');
@@ -26,6 +27,7 @@ app.route('/health', healthRoutes);
 app.route('/auth', authRoutes);
 app.route('/admin', adminRoutes);
 app.route('/runner', runnerRoutes);
+app.route('/runner-status', runnerStatusRoutes);
 
 app.onError((error, c) => {
   if (error instanceof HTTPException) return c.json({ error: error.message }, error.status);

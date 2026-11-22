@@ -22,9 +22,7 @@ Uji API di `http://localhost:5173/api/health` dan koneksi database di `http://lo
 
 ## Runner
 
-Salin `apps/runner/.env.example` ke `apps/runner/.env`, isi URL API, ID, dan token runner (token mentah hanya di laptop; simpan hash SHA-256-nya di tabel `runners`). Jalankan dengan `pnpm runner`.
-
-Klien API runner menyediakan operasi heartbeat, claim, complete, dan fail. Proses runner sengaja belum mulai mengambil job sampai adapter Docker untuk `gosom/google-maps-scraper` tersedia; pengiriman hasil/enrichment dan UI persetujuan akun belum diimplementasikan.
+Runner belum dapat dijalankan sebagai proses background: `pnpm runner` saat ini berhenti karena adapter scraper dan loop polling belum tersedia. Endpoint Worker dapat diuji dengan heartbeat manual setelah ID/hash token didaftarkan. Lihat [panduan operasional runner](./docs/RUNNER-OPERATIONS.md) untuk registrasi, autentikasi, dan pengujian.
 
 ## Struktur
 

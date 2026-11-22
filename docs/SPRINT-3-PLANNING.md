@@ -127,10 +127,9 @@ Estimasi total adalah titik awal diskusi. Jangan menaikkan scope sprint hanya ag
 
 ### S3-05 — Status runner (3 SP)
 
-**Kontrak API usulan**
+**Status implementasi: selesai.**
 
-- `GET /api/runner-status` untuk pengguna approved; admin dapat mengakses sesuai kebijakan produk.
-- Status dihitung dari `runners.last_seen_at` dan `runner.offline_after_seconds`; jangan menambah kolom status online yang harus disinkronkan.
+`GET /api/runner-status` tersedia untuk pengguna yang sudah disetujui, termasuk admin. Status dihitung dari `runners.last_seen_at` dan `runner.offline_after_seconds`; tidak ada kolom online/offline tersimpan yang perlu disinkronkan. Halaman utama menampilkan status, versi, waktu heartbeat, serta state loading/error/runner belum terdaftar. Tes mencakup ambang sebelum, tepat pada, dan sesudah timeout serta otorisasi endpoint.
 
 **Acceptance criteria**
 

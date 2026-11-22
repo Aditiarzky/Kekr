@@ -236,16 +236,7 @@ Akun baru biasa berstatus `pending`; email yang cocok dengan `ADMIN_EMAIL` (tanp
 
 ## 8. Runner dan Docker (belum siap dijalankan)
 
-Kontrak konfigurasi runner tersedia di `apps/runner/.env.example`, tetapi `pnpm runner` saat ini akan keluar dengan pesan adapter scraper belum dipasang. Belum ada loop polling yang berjalan, integrasi Docker scraper, pengiriman hasil, atau enrichment.
-
-Setelah adapter dibuat, langkah yang direncanakan adalah:
-
-1. Siapkan Docker Desktop atau Docker Engine melalui WSL di Windows.
-2. Siapkan ID runner dan token acak; hanya simpan hash SHA-256 token di `runners.token_hash` pada database dan simpan token mentah pada `.env` lokal runner.
-3. Salin `apps/runner/.env.example` menjadi `apps/runner/.env`, kemudian isi `API_BASE_URL`, `RUNNER_ID`, `RUNNER_TOKEN`, `SCRAPER_MODE`, dan `JOB_POLL_SECONDS`. File ini khusus runner; jangan menaruh `TURSO_DATABASE_URL` atau `TURSO_AUTH_TOKEN` di sini.
-4. Jalankan runner dengan `pnpm runner`.
-
-Langkah tersebut belum menghasilkan scraper yang berfungsi sampai adapter dan endpoint penerima hasil diimplementasikan. Jangan membuat record runner/token untuk produksi sebelum alur itu tersedia.
+Panduan registrasi ID/token, autentikasi Worker, uji heartbeat, status online, dan keterbatasan runner saat ini ada di [RUNNER-OPERATIONS.md](./RUNNER-OPERATIONS.md). Intinya, endpoint heartbeat dapat diuji sekarang setelah record runner dibuat di database, tetapi `pnpm runner` belum menjalankan polling atau scraper karena adapter Docker belum diimplementasikan.
 
 ## 9. Migrasi skema dan seed
 
