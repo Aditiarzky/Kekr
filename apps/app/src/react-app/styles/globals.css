@@ -214,6 +214,12 @@ h1 {
   font-size: 18px;
   line-height: 1.7;
 }
+.account-greeting {
+  margin: 0;
+  color: #52615b;
+  font-size: 15px;
+  font-weight: 650;
+}
 .status-card {
   display: flex;
   align-items: center;

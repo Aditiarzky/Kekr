@@ -1,4 +1,4 @@
-import type { RunnerStatusResponse } from "../models/runner-status.js";
+import type { RunnerStatusResponse } from "../types/runner-status.js";
 
 export async function fetchRunnerStatus(): Promise<RunnerStatusResponse> {
   const response = await fetch("/api/runner-status", {

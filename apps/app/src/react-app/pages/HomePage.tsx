@@ -1,16 +1,21 @@
-import { useDatabaseHealth } from '../controllers/useDatabaseHealth.js';
-import { RunnerStatusPanel } from './RunnerStatusPanel.js';
+import { useDatabaseHealth } from '../features/dashboard/hooks/useDatabaseHealth.js';
+import { RunnerStatusPanel } from '../features/dashboard/components/RunnerStatusPanel.js';
+import { useAuth } from '../features/auth/context/AuthContext.js';
 
 export function HomePage() {
   const health = useDatabaseHealth();
+  const { account } = useAuth();
   const connected = health.data?.status === 'ok';
 
   return (
     <main className="page">
       <header className="topbar"><span className="brand-mark">R</span><span>UMKM Digital Radar</span></header>
       <section className="hero">
-        <p className="eyebrow">RADAR USAHA LOKAL</p>
+        <p className="eyebrow">
+          {account?.role === 'admin' ? 'DASHBOARD ADMIN' : 'DASHBOARD PENGGUNA'}
+        </p>
         <h1>Temukan peluang digital UMKM di sekitar Anda.</h1>
+        {account && <p className="account-greeting">Halo, {account.name}</p>}
         <p className="intro">Jelajahi data usaha publik dan pahami kehadiran digitalnya. Dasbor wilayah, kategori, dan analisis akan tersedia di sini.</p>
         <div className="status-card">
           <span className={`status-dot ${connected ? 'online' : ''}`} />

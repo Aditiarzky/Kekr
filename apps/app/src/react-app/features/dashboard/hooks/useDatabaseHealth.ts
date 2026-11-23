@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchDatabaseHealth } from '../api/health.api.js';
+import { fetchDatabaseHealth } from '../services/health.api.js';
 
 export function useDatabaseHealth() {
   return useQuery({

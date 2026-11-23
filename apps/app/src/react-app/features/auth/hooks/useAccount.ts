@@ -6,12 +6,12 @@ import {
   getCurrentAccount,
   logout,
   saveAccountPurpose,
-  type AuthUser,
-} from '../api/auth.api.js';
+} from '../services/auth.api.js';
+import type { AuthUser } from '../types/auth.types.js';
 
 const accountQueryKey = ['auth', 'me'];
 
-export function useAccountController() {
+export function useAccount() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const accountQuery = useQuery({

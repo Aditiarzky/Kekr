@@ -1,15 +1,6 @@
+import type { AuthUser } from '../types/auth.types.js';
+
 export const googleLoginUrl = '/api/auth/google';
-
-export type AccountStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
-
-export type AuthUser = {
-  id: number;
-  email: string;
-  name: string;
-  role: 'user' | 'admin';
-  status: AccountStatus;
-  purpose: string | null;
-};
 
 export class AuthApiError extends Error {
   constructor(message: string, readonly status: number) {

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchRunnerStatus } from "../api/runner-status.api.js";
+import { fetchRunnerStatus } from "../services/runner-status.api.js";
 
 export function useRunnerStatus() {
   return useQuery({

@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
-import { googleLoginUrl } from '../api/auth.api.js';
+import { googleLoginUrl } from '../services/auth.api.js';
 
-export function useLoginController() {
+export function useLogin() {
   const [params] = useSearchParams();
   return {
     googleLoginHref: googleLoginUrl,

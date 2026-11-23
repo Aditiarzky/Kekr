@@ -1,13 +1,13 @@
 import type { FormEvent, ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { AuthApiError } from '../api/auth.api.js';
-import { useAccountController } from '../controllers/useAccountController.js';
+import { AuthApiError } from '../features/auth/services/auth.api.js';
+import { useAuth } from '../features/auth/context/AuthContext.js';
 import { HomePage } from './HomePage.js';
 
 type AccountPageProps = { forceProfile?: boolean };
 
 export function AccountPage({ forceProfile = false }: AccountPageProps) {
-  const accountState = useAccountController();
+  const accountState = useAuth();
 
   if (accountState.isLoading) {
     return <AccountMessage title="Memuat akun" message="Memeriksa status akun Anda…" />;
@@ -65,7 +65,7 @@ export function AccountPage({ forceProfile = false }: AccountPageProps) {
   return <AccountMessage title="Status akun tidak dikenali" message="Silakan hubungi administrator." />;
 }
 
-function PurposeProfile({ state }: { state: ReturnType<typeof useAccountController> }) {
+function PurposeProfile({ state }: { state: ReturnType<typeof useAuth> }) {
   const navigate = useNavigate();
   const account = state.account!;
 

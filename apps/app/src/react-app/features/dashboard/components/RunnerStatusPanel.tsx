@@ -1,4 +1,4 @@
-import { useRunnerStatus } from "../controllers/useRunnerStatus.js";
+import { useRunnerStatus } from "../hooks/useRunnerStatus.js";
 
 const dateTimeFormat = new Intl.DateTimeFormat("id-ID", {
   dateStyle: "medium",

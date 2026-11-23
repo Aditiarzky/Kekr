@@ -1,7 +1,7 @@
-import { useLoginController } from "../controllers/useLoginController.js";
+import { useLogin } from "../features/auth/hooks/useLogin.js";
 
 export function LoginPage() {
-  const login = useLoginController();
+  const login = useLogin();
 
   return (
     <main className="page">

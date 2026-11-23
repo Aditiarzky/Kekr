@@ -1,4 +1,4 @@
-import type { DatabaseHealth } from '../models/database-health.js';
+import type { DatabaseHealth } from '../types/database-health.js';
 
 export async function fetchDatabaseHealth(): Promise<DatabaseHealth> {
   const response = await fetch('/api/health/database');

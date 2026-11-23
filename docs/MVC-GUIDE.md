@@ -18,12 +18,14 @@ apps/
 │     │  ├─ index.ts             Entry point Worker dan Cron
 │     │  └─ types.ts             Binding Cloudflare dan tipe context Hono
 │     └─ react-app/              Frontend React SPA
-│        ├─ api/                 Klien HTTP untuk backend
-│        ├─ models/              Tipe dan bentuk data frontend
-│        ├─ controllers/         Hook untuk state, query, dan aksi UI
-│        ├─ views/               Halaman dan komponen tampilan
-│        ├─ main.tsx             Bootstrap React, router, provider
-│        └─ styles.css           Gaya global
+│        ├─ app/                 Provider dan komposisi aplikasi
+│        ├─ features/            Modul berdasarkan domain/fitur
+│        │  ├─ auth/             API, context, hooks, dan tipe autentikasi
+│        │  └─ dashboard/        API, hooks, komponen, dan tipe dashboard
+│        ├─ pages/               Komponen tingkat route
+│        ├─ routes/              Pemetaan URL ke halaman
+│        ├─ styles/              Gaya global
+│        └─ main.tsx             Bootstrap React
 ├─ runner/                       Proses Node.js terpisah; bukan bagian MVC web
 └─ packages/shared/              Fungsi dan tipe yang dipakai lintas aplikasi
 ```
@@ -83,26 +85,32 @@ Jangan menambahkan aturan bisnis ke `app.ts` atau `index.ts`; keduanya sebaiknya
 
 ## Frontend: `apps/app/src/react-app`
 
-### `api/` — komunikasi HTTP
+### `features/<feature>/` — kode terkait satu domain
 
-Berisi fungsi `fetch`/klien API yang mengetahui URL endpoint, format request/response, dan penanganan respons HTTP. Tidak memuat markup UI. Contoh: `api/health.api.ts`.
+Setiap fitur mengelompokkan komunikasi API, hook, tipe, dan komponen yang hanya dipakai oleh fitur tersebut. Contoh:
 
-### `models/` — bentuk data frontend
+- `features/auth/services/auth.api.ts`: login, profil, sesi, dan tipe error API auth.
+- `features/auth/context/AuthContext.tsx`: menyediakan data akun terautentikasi ke halaman turunannya.
+- `features/auth/hooks/`: hook untuk memuat akun, menyimpan profil, logout, dan state login.
+- `features/auth/types/`: tipe pengguna dan status akun.
+- `features/dashboard/services/`: request health database dan status runner.
+- `features/dashboard/hooks/`: cache/loading/error state TanStack Query.
+- `features/dashboard/components/RunnerStatusPanel.tsx`: UI status runner yang digunakan halaman utama.
+- `features/dashboard/types/`: tipe respons dashboard.
 
-Berisi tipe/interface dan transformasi data sederhana yang digunakan UI. Bukan tempat menyimpan state React global atau markup. Contoh: `models/database-health.ts`.
+Feature-first menjaga fungsi terkait tetap berdekatan. Folder global seperti store, context, assets, atau utils tidak dibuat sebelum ada kebutuhan nyata.
 
-### `controllers/` — state dan koordinasi UI
+### `pages/` dan `routes/`
 
-Di SPA ini, controller biasanya berupa custom hook React. Ia menghubungkan fungsi pada `api/` dengan state/cache seperti TanStack Query, serta menyediakan data dan aksi bagi view. Tidak mengandung HTML/JSX halaman yang besar. Contoh: `controllers/useDatabaseHealth.ts`.
+- `pages/` berisi komponen tingkat route: `AccountPage.tsx`, `LoginPage.tsx`, dan `HomePage.tsx`.
+- `routes/AppRoutes.tsx` memetakan URL ke page. Route UI bukan pengganti otorisasi backend.
+- `AuthProvider` membungkus route akun/profil, bukan halaman login; `useAuth()` memberi page akses ke akun dan role tanpa mengulang query akun.
 
-### `views/` — tampilan
+### `app/`, `styles/`, dan bootstrap
 
-Berisi halaman dan komponen React yang merender data dan meneruskan interaksi pengguna ke controller/hook. View sebaiknya tidak mengulang detail URL API atau query database. Contoh: `views/HomePage.tsx` dan `views/LoginPage.tsx`.
-
-### Bootstrap dan gaya
-
-- `main.tsx`: membuat root React, memasang router/provider global, dan mendaftarkan halaman.
-- `styles.css`: gaya global; gaya komponen spesifik dapat dipindah ke file/component styling bila jumlah UI bertambah.
+- `app/App.tsx` memasang provider global (TanStack Query dan React Router).
+- `styles/globals.css` memuat gaya global aplikasi.
+- `main.tsx` membuat root React, memasang `StrictMode`, memuat stylesheet global, dan merender `App`.
 
 ## Alur request backend
 
@@ -126,15 +134,15 @@ HTTP response ← Route ← Controller ← Service ← Repository/Model ← Data
 
 Contoh indikator koneksi database di halaman utama:
 
-1. `views/HomePage.tsx` memakai `controllers/useDatabaseHealth.ts`.
-2. Hook controller mengelola loading, data, error, dan cache query.
-3. Hook memanggil `api/health.api.ts`.
-4. API client memanggil endpoint Worker dan mengembalikan tipe dari `models/database-health.ts`.
-5. View menampilkan status yang sesuai.
+1. `pages/HomePage.tsx` memakai `features/dashboard/hooks/useDatabaseHealth.ts`.
+2. Hook mengelola loading, data, error, dan cache query.
+3. Hook memanggil `features/dashboard/services/health.api.ts`.
+4. API client memanggil endpoint Worker dan menggunakan tipe dari `features/dashboard/types/database-health.ts`.
+5. Page menampilkan status yang sesuai.
 
 ```text
-View → Controller hook → API client → Hono API
-View ← Controller hook ← API client ← Hono API
+Page/feature component → Feature hook → Feature API service → Hono API
+Page/feature component ← Feature hook ← Feature API service ← Hono API
 ```
 
 ## Batas tanggung jawab dan aturan praktis
@@ -143,7 +151,7 @@ View ← Controller hook ← API client ← Hono API
 - Otorisasi dan kebijakan/use case: `services/` (middleware autentikasi khusus boleh berada di `routes/`).
 - Query dan pemetaan record database: `models/` repository.
 - Bentuk status/kode/body HTTP: `controllers/`.
-- Fetch ke API: frontend `api/`; state/query UI: `controllers/`; JSX: `views/`.
+- Fetch ke API: `features/<feature>/services/`; state/query UI: `features/<feature>/hooks/`; route-level JSX: `pages/`; UI khusus fitur: `features/<feature>/components/`.
 - Tipe yang digunakan lintas frontend/backend dapat diletakkan di `packages/shared/`, selama tidak bergantung pada API browser, Hono, atau koneksi database.
 - Jangan membuat abstraksi baru untuk satu baris kode sederhana. Tambahkan file/lapisan ketika ada tanggung jawab yang jelas atau logika perlu diuji/dipakai ulang.
 - Jika satu fitur memiliki beberapa komponen, kelompokkan penamaan berdasarkan fitur dan jaga arah dependensi dari route/view menuju lapisan aplikasi, bukan sebaliknya.
