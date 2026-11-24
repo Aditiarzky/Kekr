@@ -256,7 +256,7 @@ Sebelum migrasi produksi, buat cadangan database dan tinjau SQL yang akan dijala
 Kode mengikuti pemisahan MVC yang disesuaikan untuk API + SPA:
 
 - Backend: `src/worker/routes/` menghubungkan URL ke controller; `controllers/` membentuk respons HTTP; `services/` menangani autentikasi dan aturan bisnis; `models/` menjadi repository query Drizzle; `db/schema.ts` mendefinisikan model tabel.
-- Frontend React memakai struktur feature-first: `src/react-app/features/<fitur>/` mengelompokkan services/API, context, hooks, komponen, dan tipe; `pages/` berisi halaman route; `routes/` memetakan URL; `app/App.tsx` memasang provider global; `styles/` memuat gaya global.
+- Frontend React memakai struktur feature-first: `src/react-app/features/<fitur>/` mengelompokkan services/API, context, hooks, komponen, dan tipe; `pages/` berisi halaman route; `routes/` memetakan URL; `app/App.tsx` memasang provider global; `styles/` memuat gaya global dan import Tailwind CSS v4 melalui plugin Vite.
 - `src/worker/app.ts` dan `src/react-app/main.tsx` tetap menjadi composition/bootstrap entry point.
 
 ## 11. Pemeriksaan dan pemecahan masalah

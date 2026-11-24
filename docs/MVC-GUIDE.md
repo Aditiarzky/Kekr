@@ -93,9 +93,10 @@ Setiap fitur mengelompokkan komunikasi API, hook, tipe, dan komponen yang hanya 
 - `features/auth/context/AuthContext.tsx`: menyediakan data akun terautentikasi ke halaman turunannya.
 - `features/auth/hooks/`: hook untuk memuat akun, menyimpan profil, logout, dan state login.
 - `features/auth/types/`: tipe pengguna dan status akun.
-- `features/dashboard/services/`: request health database dan status runner.
+- `features/dashboard/services/`: request health database dan status runner untuk kebutuhan operasional.
 - `features/dashboard/hooks/`: cache/loading/error state TanStack Query.
-- `features/dashboard/components/RunnerStatusPanel.tsx`: UI status runner yang digunakan halaman utama.
+- `features/dashboard/components/DashboardLayout.tsx`: topbar, identitas akun, role, dan aksi logout untuk dashboard.
+- `features/dashboard/components/RunnerStatusPanel.tsx`: panel status runner yang dapat dipasang pada alur permintaan data saat alur tersebut tersedia; saat ini tidak digunakan di halaman ringkasan.
 - `features/dashboard/types/`: tipe respons dashboard.
 
 Feature-first menjaga fungsi terkait tetap berdekatan. Folder global seperti store, context, assets, atau utils tidak dibuat sebelum ada kebutuhan nyata.
@@ -109,7 +110,7 @@ Feature-first menjaga fungsi terkait tetap berdekatan. Folder global seperti sto
 ### `app/`, `styles/`, dan bootstrap
 
 - `app/App.tsx` memasang provider global (TanStack Query dan React Router).
-- `styles/globals.css` memuat gaya global aplikasi.
+- `styles/globals.css` memuat import Tailwind CSS dan gaya global aplikasi. Token warna dashboard (`--color-radar-primary` dan `--color-radar-secondary`) ditetapkan di `@theme`; gaya komponen lama berada di `@layer components`, sehingga utility class Tailwind dapat mengoverride-nya.
 - `main.tsx` membuat root React, memasang `StrictMode`, memuat stylesheet global, dan merender `App`.
 
 ## Alur request backend
@@ -132,13 +133,15 @@ HTTP response ← Route ← Controller ← Service ← Repository/Model ← Data
 
 ## Alur tampilan frontend
 
-Contoh indikator koneksi database di halaman utama:
+Halaman ringkasan (`pages/HomePage.tsx`) disiapkan untuk metrik usaha, sebaran wilayah, dan kehadiran digital. Sampai sumber data analitik tersedia, bagian tersebut memakai empty state dan tidak menampilkan angka contoh, status database, atau status runner. Navigasi dashboard menggunakan topbar; menu fitur yang belum tersedia tetap dinonaktifkan.
 
-1. `pages/HomePage.tsx` memakai `features/dashboard/hooks/useDatabaseHealth.ts`.
+Jika sebuah fitur perlu memeriksa koneksi database:
+
+1. Page/komponen fitur memakai `features/dashboard/hooks/useDatabaseHealth.ts`.
 2. Hook mengelola loading, data, error, dan cache query.
 3. Hook memanggil `features/dashboard/services/health.api.ts`.
 4. API client memanggil endpoint Worker dan menggunakan tipe dari `features/dashboard/types/database-health.ts`.
-5. Page menampilkan status yang sesuai.
+5. Komponen fitur menampilkan status yang sesuai; pemeriksaan ini tidak ditampilkan di halaman ringkasan.
 
 ```text
 Page/feature component → Feature hook → Feature API service → Hono API

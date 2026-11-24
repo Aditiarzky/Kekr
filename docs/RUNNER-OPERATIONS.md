@@ -140,7 +140,7 @@ Setelah implementasi tersebut tersedia, alur operasionalnya adalah:
 
 ## Status online/offline
 
-Halaman utama untuk akun yang sudah disetujui menampilkan status runner dan memperbaruinya setiap 30 detik. API `GET /api/runner-status` juga dapat dipanggil langsung oleh akun yang sudah disetujui dengan cookie sesi aplikasi; runner token tidak digunakan untuk endpoint ini.
+Status runner tidak ditampilkan di halaman ringkasan. Panel status dapat dipasang pada alur permintaan data yang membutuhkan runner, tetapi alur UI tersebut belum tersedia. Untuk saat ini, status dapat diperiksa melalui API `GET /api/runner-status` oleh akun yang sudah disetujui dengan cookie sesi aplikasi. Runner token tidak digunakan untuk endpoint ini.
 
 Respons hanya memuat ID, versi, status, dan waktu heartbeat terakhir—tidak pernah `token_hash`. Ambang dibaca dari `runner.offline_after_seconds`, dengan default 90 detik jika setting belum disimpan. Heartbeat yang tepat berada pada batas timeout masih dihitung `online`; heartbeat yang lebih lama, atau runner tanpa heartbeat, dihitung `offline`. Jika belum ada runner terdaftar, respons berisi daftar kosong.
 
