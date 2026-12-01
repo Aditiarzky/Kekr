@@ -19,11 +19,12 @@ export type UserInfo = {
 
 function UserAvatar({ user }: { user: UserInfo }) {
   return (
-    <Avatar className="size-9 shrink-0 rounded-none md:size-8">
+    <Avatar className="size-9 shrink-0 rounded-none border-0 after:rounded-none after:border-0 md:size-8">
       <AvatarImage
         src={user.avatarUrl ?? undefined}
         alt=""
         className="rounded-none"
+        referrerPolicy="no-referrer"
       />
       <AvatarFallback className="rounded-none text-xs font-semibold">
         {user.initials}

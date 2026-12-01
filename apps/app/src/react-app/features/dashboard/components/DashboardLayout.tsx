@@ -229,14 +229,7 @@ export function DashboardLayout({
               </Link>
 
               <div className="flex min-w-0 items-center gap-2 text-sm">
-                <span className="hidden text-radar-muted md:inline">Kekr</span>
-                <span
-                  aria-hidden
-                  className="hidden text-radar-muted/50 md:inline"
-                >
-                  /
-                </span>
-                <h1 className="truncate text-base font-semibold text-radar-primary md:text-sm">
+                <h1 className="truncate font-semibold text-radar-primary text-base">
                   {title}
                 </h1>
               </div>
