@@ -4,6 +4,8 @@ import {
   TbClipboardList,
   TbLayoutDashboard,
   TbMap2,
+  TbSettingsAutomation,
+  TbUsers,
 } from "react-icons/tb";
 import type { IconType } from "react-icons";
 import { Link, useLocation } from "react-router-dom";
@@ -11,6 +13,8 @@ import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -35,15 +39,25 @@ type NavItem = {
   /** Path route tujuan. Status aktif ditentukan dari URL, bukan flag manual. */
   to: string;
   icon: IconType;
-  /** true = hanya aktif jika path sama persis (dipakai untuk "/"). */
+  /** true = hanya aktif pada path dashboard persis, bukan turunannya. */
   end?: boolean;
+  /** true = hanya ditampilkan untuk pengguna admin. */
+  adminOnly?: boolean;
 };
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { label: "Ringkasan", to: "/", icon: TbLayoutDashboard, end: true },
-  { label: "Data usaha", to: "/usaha", icon: TbBuildingStore },
-  { label: "Permintaan", to: "/permintaan", icon: TbClipboardList },
-  { label: "Wilayah", to: "/wilayah", icon: TbMap2 },
+  { label: "Ringkasan", to: "/dash", icon: TbLayoutDashboard, end: true },
+  { label: "Data usaha", to: "/dash/businesses", icon: TbBuildingStore },
+  { label: "Permintaan", to: "/dash/requests", icon: TbClipboardList },
+  { label: "Wilayah", to: "/dash/regions", icon: TbMap2 },
+  // admin menu
+  { label: "Users", to: "/dash/users", icon: TbUsers, adminOnly: true },
+  {
+    label: "Pengaturan",
+    to: "/dash/settings",
+    icon: TbSettingsAutomation,
+    adminOnly: true,
+  },
 ];
 
 function isPathActive(pathname: string, item: NavItem) {
@@ -52,12 +66,14 @@ function isPathActive(pathname: string, item: NavItem) {
 }
 
 /** Satu sumber kebenaran untuk sidebar, bottom nav, pencarian, dan judul halaman. */
-function useNavigation() {
+function useNavigation(isAdmin: boolean) {
   const { pathname } = useLocation();
-  const items = NAV_ITEMS.map((item) => ({
-    ...item,
-    active: isPathActive(pathname, item),
-  }));
+  const items = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin).map(
+    (item) => ({
+      ...item,
+      active: isPathActive(pathname, item),
+    }),
+  );
   const activeIndex = items.findIndex((item) => item.active);
   return { items, activeIndex, current: items[activeIndex] };
 }
@@ -145,7 +161,9 @@ export function DashboardLayout({
   pageTitle?: string;
 }) {
   const { account, logout, isLoggingOut, logoutError } = useAuth();
-  const { items, activeIndex, current } = useNavigation();
+  const { items, activeIndex, current } = useNavigation(
+    account?.role === "admin",
+  );
 
   const title = pageTitle ?? current?.label ?? "Ringkasan";
   const name = account?.name || account?.email || "Pengguna";
@@ -171,7 +189,7 @@ export function DashboardLayout({
         >
           <SidebarHeader className="h-16 justify-center">
             <Link
-              to="/"
+              to="/dash"
               aria-label="Kekr, ke beranda"
               className="relative block size-8 outline-none focus-visible:ring-2 focus-visible:ring-radar-primary/40"
             >
@@ -191,22 +209,52 @@ export function DashboardLayout({
           <SidebarContent>
             <SidebarGroup>
               <SidebarMenu className="gap-1">
-                {items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <SidebarMenuItem key={item.to}>
-                      <SidebarMenuButton
-                        render={<Link to={item.to} />}
-                        isActive={item.active}
-                        tooltip={item.label}
-                        className="relative h-10 rounded-none text-radar-ink hover:bg-radar-soft/60 data-[active=true]:bg-radar-soft data-[active=true]:font-semibold data-[active=true]:text-radar-primary data-[active=true]:before:absolute data-[active=true]:before:inset-y-0 data-[active=true]:before:left-0 data-[active=true]:before:w-0.75 data-[active=true]:before:bg-radar-primary"
-                      >
-                        <Icon />
-                        <span>{item.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
+                {items
+                  .filter((item) => !item.adminOnly)
+                  .map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <SidebarMenuItem key={item.to}>
+                        <SidebarMenuButton
+                          render={<Link to={item.to} />}
+                          isActive={item.active}
+                          tooltip={item.label}
+                          className="relative h-10 rounded-none text-radar-ink hover:bg-radar-soft/60 data-[active=true]:bg-radar-soft data-[active=true]:font-semibold data-[active=true]:text-radar-primary data-[active=true]:before:absolute data-[active=true]:before:inset-y-0 data-[active=true]:before:left-0 data-[active=true]:before:w-0.75 data-[active=true]:before:bg-radar-primary"
+                        >
+                          <Icon />
+                          <span>{item.label}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                {/* Admin group label hanya muncul jika user admin. */}
+                {user.roleLabel === "Administrator" && (
+                  <>
+                    <SidebarGroupLabel className="px-2.5 text-xs font-semibold text-radar-muted">
+                      Admin
+                    </SidebarGroupLabel>
+                    <SidebarMenu className="gap-1">
+                      {items
+                        .filter((item) => item.adminOnly)
+                        .map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <SidebarMenuItem key={item.to}>
+                              <SidebarMenuButton
+                                render={<Link to={item.to} />}
+                                isActive={item.active}
+                                tooltip={item.label}
+                                className="relative h-10 rounded-none text-radar-ink hover:bg-radar-soft/60 data-[active=true]:bg-radar-soft data-[active=true]:font-semibold data-[active=true]:text-radar-primary data-[active=true]:before:absolute data-[active=true]:before:inset-y-0 data-[active=true]:before:left-0 data-[active=true]:before:w-0.75 data-[active=true]:before:bg-radar-primary"
+                              >
+                                <Icon />
+                                <span>{item.label}</span>
+                              </SidebarMenuButton>
+                            </SidebarMenuItem>
+                          );
+                        })}
+                    </SidebarMenu>
+                  </>
+                )}
               </SidebarMenu>
             </SidebarGroup>
           </SidebarContent>
@@ -221,7 +269,7 @@ export function DashboardLayout({
                 className="-ml-1 hidden rounded-none text-radar-ink md:inline-flex"
               />
               <Link
-                to="/"
+                to="/dash"
                 aria-label="Kekr, ke beranda"
                 className="outline-none focus-visible:ring-2 focus-visible:ring-radar-primary/40 md:hidden"
               >

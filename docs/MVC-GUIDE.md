@@ -103,9 +103,11 @@ Feature-first menjaga fungsi terkait tetap berdekatan. Folder global seperti sto
 
 ### `pages/` dan `routes/`
 
-- `pages/` berisi komponen tingkat route: `AccountPage.tsx`, `LoginPage.tsx`, dan `HomePage.tsx`.
+- `pages/` berisi komponen tingkat route: `AccountPage.tsx` (form profil), `LoginPage.tsx`, `HomePage.tsx`, dan `UsersPage.tsx`.
 - `routes/AppRoutes.tsx` memetakan URL ke page. Route UI bukan pengganti otorisasi backend.
-- `AuthProvider` membungkus route akun/profil, bukan halaman login; `useAuth()` memberi page akses ke akun dan role tanpa mengulang query akun.
+- `AuthProvider` membagikan state akun ke seluruh route terautentikasi, kecuali halaman login.
+- `features/auth/components/ProtectedRoute.tsx` menangani status sesi/akun dan pemeriksaan role admin secara reusable; route admin UI tetap harus dilindungi otorisasi backend.
+- `/` mengarah ke dashboard di `/dash`, dan halaman admin pengguna tersedia di `/dash/users`. Tambahkan route dashboard lain sebagai child route di bawah `/dash` agar prefix dan guard akses konsisten.
 
 ### `app/`, `styles/`, dan bootstrap
 

@@ -5,13 +5,15 @@ type AuthContextValue = ReturnType<typeof useAccount>;
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
   const accountState = useAccount();
 
   return (
-    <AuthContext.Provider value={accountState}>
-      {children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={accountState}>{children}</AuthContext.Provider>
   );
 }
 

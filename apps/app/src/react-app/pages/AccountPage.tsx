@@ -1,107 +1,16 @@
 import type { FormEvent, ReactNode } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { AuthApiError } from "../features/auth/services/auth.api.js";
 import { useAuth } from "../features/auth/context/AuthContext.js";
-import { HomePage } from "./HomePage.js";
 
-type AccountPageProps = { forceProfile?: boolean };
-
-export function AccountPage({ forceProfile = false }: AccountPageProps) {
-  const accountState = useAuth();
-
-  if (accountState.isLoading) {
-    return (
-      <AccountMessage
-        title="Memuat akun"
-        message="Memeriksa status akun Anda…"
-      />
-    );
-  }
-  if (accountState.isUnauthorized) return <Navigate to="/login" replace />;
-  if (accountState.loadError) {
-    return (
-      <AccountMessage
-        title="Status akun belum dapat dimuat"
-        message="Periksa koneksi lalu coba lagi."
-        action={
-          <button
-            className="secondary-button"
-            onClick={() => accountState.retryLoad()}
-          >
-            Coba lagi
-          </button>
-        }
-      />
-    );
-  }
-
-  const account = accountState.account;
-  if (!account) return <Navigate to="/login" replace />;
-  if (account.status === "rejected") {
-    return (
-      <StatusPage
-        eyebrow="STATUS AKUN"
-        title="Permohonan akun belum disetujui"
-        message="Akun Anda belum dapat mengakses layanan. Jika Anda merasa ini keliru, hubungi administrator."
-        email={account.email}
-        onLogout={accountState.logout}
-        isLoggingOut={accountState.isLoggingOut}
-        logoutError={accountState.logoutError}
-      />
-    );
-  }
-  if (account.status === "suspended") {
-    return (
-      <StatusPage
-        eyebrow="STATUS AKUN"
-        title="Akun sedang ditangguhkan"
-        message="Akses layanan untuk akun ini sedang ditangguhkan. Hubungi administrator untuk informasi lebih lanjut."
-        email={account.email}
-        onLogout={accountState.logout}
-        isLoggingOut={accountState.isLoggingOut}
-        logoutError={accountState.logoutError}
-      />
-    );
-  }
-  if (
-    forceProfile ||
-    (account.status === "pending" &&
-      account.role !== "admin" &&
-      !account.purpose)
-  ) {
-    return <PurposeProfile state={accountState} />;
-  }
-  if (account.status === "pending") {
-    return (
-      <StatusPage
-        eyebrow="MENUNGGU PERSETUJUAN"
-        title="Profil Anda sedang ditinjau"
-        message="Tujuan penggunaan sudah tersimpan. Administrator akan meninjau permohonan akun Anda."
-        email={account.email}
-        action={
-          <Link className="text-link" to="/profile">
-            Ubah tujuan penggunaan
-          </Link>
-        }
-        onLogout={accountState.logout}
-        isLoggingOut={accountState.isLoggingOut}
-        logoutError={accountState.logoutError}
-      />
-    );
-  }
-  if (account.status === "approved") return <HomePage />;
-
-  return (
-    <AccountMessage
-      title="Status akun tidak dikenali"
-      message="Silakan hubungi administrator."
-    />
-  );
-}
-
-function PurposeProfile({ state }: { state: ReturnType<typeof useAuth> }) {
+export function AccountPage() {
+  const state = useAuth();
   const navigate = useNavigate();
-  const account = state.account!;
+  const account = state.account;
+
+  if (!account) {
+    throw new Error("AccountPage memerlukan akun yang sudah diautentikasi.");
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -155,9 +64,9 @@ function PurposeProfile({ state }: { state: ReturnType<typeof useAuth> }) {
             <button
               className="secondary-button"
               type="button"
-              onClick={() => navigate("/")}
+              onClick={() => navigate("/dash")}
             >
-              Lihat status akun
+              Lihat dashboard
             </button>
           )}
           <button
@@ -175,65 +84,6 @@ function PurposeProfile({ state }: { state: ReturnType<typeof useAuth> }) {
           </p>
         )}
       </form>
-    </AccountShell>
-  );
-}
-
-function StatusPage({
-  eyebrow,
-  title,
-  message,
-  email,
-  action,
-  onLogout,
-  isLoggingOut,
-  logoutError,
-}: {
-  eyebrow: string;
-  title: string;
-  message: string;
-  email: string;
-  action?: ReactNode;
-  onLogout: () => void;
-  isLoggingOut: boolean;
-  logoutError: unknown;
-}) {
-  return (
-    <AccountShell eyebrow={eyebrow} title={title}>
-      <p className="account-copy">{message}</p>
-      <p className="account-email">{email}</p>
-      {action && <div className="account-extra-action">{action}</div>}
-      <div className="account-actions">
-        <button
-          className="secondary-button"
-          onClick={onLogout}
-          disabled={isLoggingOut}
-        >
-          {isLoggingOut ? "Keluar…" : "Keluar"}
-        </button>
-      </div>
-      {logoutError != null && (
-        <p className="form-error" role="alert">
-          {errorMessage(logoutError, "Gagal keluar. Coba lagi.")}
-        </p>
-      )}
-    </AccountShell>
-  );
-}
-
-function AccountMessage({
-  title,
-  message,
-  action,
-}: {
-  title: string;
-  message: string;
-  action?: ReactNode;
-}) {
-  return (
-    <AccountShell eyebrow="UMKM DIGITAL RADAR" title={title}>
-      <p className="account-copy">{message}</p>
-      {action && <div className="account-actions">{action}</div>}
     </AccountShell>
   );
 }
