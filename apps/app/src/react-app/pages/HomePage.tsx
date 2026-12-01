@@ -51,7 +51,7 @@ export function HomePage() {
           {summaryMetrics.map((metric) => (
             <article
               key={metric.label}
-              className="rounded-xl border border-radar-border bg-radar-surface p-5 shadow-[0_8px_24px_-24px_rgba(61,16,20,0.5)]"
+              className="rounded-xl border border-radar-border bg-radar-surface p-5 shadow-[0_8px_24px_-24px_rgba(61,16,20,0.5)] dark:shadow-[0_8px_24px_-24px_rgba(0,0,0,0.8)]"
             >
               <div className="flex items-start justify-between gap-3">
                 <p className="text-sm font-medium text-radar-muted">

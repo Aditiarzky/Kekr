@@ -66,8 +66,12 @@ export async function googleCallbackController(c: Context<AppEnv>) {
 
 export function currentAccountController(c: Context<AppEnv>) {
   c.header("Cache-Control", "no-store");
-  const { id, email, name, role, status, purpose } = c.get("authUser");
-  return c.json({ ok: true, user: { id, email, name, role, status, purpose } });
+  const { id, email, name, role, status, purpose, avatar_url } =
+    c.get("authUser");
+  return c.json({
+    ok: true,
+    user: { id, email, name, role, status, purpose, avatar_url },
+  });
 }
 
 export async function updatePurposeController(

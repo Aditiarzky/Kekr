@@ -95,7 +95,7 @@ Setiap fitur mengelompokkan komunikasi API, hook, tipe, dan komponen yang hanya 
 - `features/auth/types/`: tipe pengguna dan status akun.
 - `features/dashboard/services/`: request health database dan status runner untuk kebutuhan operasional.
 - `features/dashboard/hooks/`: cache/loading/error state TanStack Query.
-- `features/dashboard/components/DashboardLayout.tsx`: topbar, identitas akun, role, dan aksi logout untuk dashboard.
+- `features/dashboard/components/DashboardLayout.tsx`: layout dashboard berbasis komponen shadcn Sidebar, identitas akun, role, dan aksi logout. Sidebar dapat diciutkan di desktop dan menjadi drawer di layar kecil.
 - `features/dashboard/components/RunnerStatusPanel.tsx`: panel status runner yang dapat dipasang pada alur permintaan data saat alur tersebut tersedia; saat ini tidak digunakan di halaman ringkasan.
 - `features/dashboard/types/`: tipe respons dashboard.
 
@@ -110,7 +110,8 @@ Feature-first menjaga fungsi terkait tetap berdekatan. Folder global seperti sto
 ### `app/`, `styles/`, dan bootstrap
 
 - `app/App.tsx` memasang provider global (TanStack Query dan React Router).
-- `styles/globals.css` memuat import Tailwind CSS dan gaya global aplikasi. Token warna dashboard (`--color-radar-primary` dan `--color-radar-secondary`) ditetapkan di `@theme`; gaya komponen lama berada di `@layer components`, sehingga utility class Tailwind dapat mengoverride-nya.
+- `styles/globals.css` memuat import Tailwind CSS, token warna dashboard light/dark, dan pemetaan token shadcn ke palet Radar. Gaya komponen lama berada di `@layer components`, sehingga utility class Tailwind dapat mengoverride-nya.
+- `features/dashboard/theme.ts` membaca preferensi tema tersimpan atau preferensi sistem, menerapkan class `dark`, dan menyinkronkan warna browser; `main.tsx` menerapkannya sebelum React dirender.
 - `main.tsx` membuat root React, memasang `StrictMode`, memuat stylesheet global, dan merender `App`.
 
 ## Alur request backend
@@ -133,7 +134,7 @@ HTTP response ← Route ← Controller ← Service ← Repository/Model ← Data
 
 ## Alur tampilan frontend
 
-Halaman ringkasan (`pages/HomePage.tsx`) disiapkan untuk metrik usaha, sebaran wilayah, dan kehadiran digital. Sampai sumber data analitik tersedia, bagian tersebut memakai empty state dan tidak menampilkan angka contoh, status database, atau status runner. Navigasi dashboard menggunakan topbar; menu fitur yang belum tersedia tetap dinonaktifkan.
+Halaman ringkasan (`pages/HomePage.tsx`) disiapkan untuk metrik usaha, sebaran wilayah, dan kehadiran digital. Sampai sumber data analitik tersedia, bagian tersebut memakai empty state dan tidak menampilkan angka contoh, status database, atau status runner. Navigasi dashboard menggunakan komponen shadcn Sidebar; menu fitur yang belum tersedia tetap dinonaktifkan.
 
 Jika sebuah fitur perlu memeriksa koneksi database:
 

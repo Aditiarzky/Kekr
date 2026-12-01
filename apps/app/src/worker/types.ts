@@ -1,4 +1,4 @@
-import type { Database } from './db/index.js';
+import type { Database } from "./db/index.js";
 
 export type Bindings = {
   TURSO_DATABASE_URL: string;
@@ -23,6 +23,7 @@ export type AppEnv = {
       role: string;
       status: string;
       purpose: string | null;
+      avatar_url: string | null;
     };
   };
 };

@@ -24,6 +24,7 @@ export async function findActiveSessionById(
       role: users.role,
       status: users.status,
       purpose: users.purpose,
+      avatar_url: users.avatarUrl,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))

@@ -6,5 +6,6 @@ export type AuthUser = {
   name: string;
   role: "user" | "admin";
   status: AccountStatus;
+  avatar_url?: string;
   purpose: string | null;
 };

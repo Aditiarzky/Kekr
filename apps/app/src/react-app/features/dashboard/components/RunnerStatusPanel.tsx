@@ -12,7 +12,7 @@ export function RunnerStatusPanel() {
   return (
     <section
       id="runner-status"
-      className="rounded-[26px] border border-radar-border bg-radar-surface p-5 shadow-[0_12px_36px_-28px_rgba(61,16,20,0.38)] sm:p-6"
+      className="rounded-[26px] border border-radar-border bg-radar-surface p-5 shadow-[0_12px_36px_-28px_rgba(61,16,20,0.38)] dark:shadow-[0_12px_36px_-28px_rgba(0,0,0,0.8)] sm:p-6"
       aria-labelledby="runner-status-title"
     >
       <div className="flex items-start justify-between gap-4">
@@ -48,7 +48,7 @@ export function RunnerStatusPanel() {
         </p>
       )}
       {query.isError && (
-        <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert">
+        <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-200" role="alert">
           <p>{query.error.message || "Status runner gagal dimuat."}</p>
         </div>
       )}
@@ -73,7 +73,7 @@ export function RunnerStatusPanel() {
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                       runner.status === "online"
-                        ? "bg-emerald-50 text-emerald-800"
+                        ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
                         : "bg-radar-soft text-radar-primary"
                     }`}
                   >

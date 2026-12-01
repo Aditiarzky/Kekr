@@ -1,127 +1,295 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import {
+  TbBuildingStore,
+  TbClipboardList,
+  TbLayoutDashboard,
+  TbMap2,
+} from "react-icons/tb";
+import type { IconType } from "react-icons";
+import { Link, useLocation } from "react-router-dom";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from "../../../components/ui/sidebar.js";
+import { TooltipProvider } from "../../../components/ui/tooltip.js";
 import { useAuth } from "../../auth/context/AuthContext.js";
-import { DashboardIcon } from "./DashboardIcon.js";
+import { NotificationPopover } from "./NotificationPopover.js";
+import { SearchPopover } from "./SearchPopover.js";
+import { ThemeToggle } from "./ThemeToggle.js";
+import { UserMenu, type UserInfo } from "./UserMenu.js";
 
-const navigationItems = [
-  { label: "Ringkasan", active: true },
-  { label: "Data usaha", active: false },
-  { label: "Permintaan", active: false },
-  { label: "Wilayah", active: false },
-] as const;
+/* -------------------------------------------------------------------------- */
+/*  Navigasi                                                                  */
+/* -------------------------------------------------------------------------- */
+
+type NavItem = {
+  label: string;
+  /** Path route tujuan. Status aktif ditentukan dari URL, bukan flag manual. */
+  to: string;
+  icon: IconType;
+  /** true = hanya aktif jika path sama persis (dipakai untuk "/"). */
+  end?: boolean;
+};
+
+const NAV_ITEMS: readonly NavItem[] = [
+  { label: "Ringkasan", to: "/", icon: TbLayoutDashboard, end: true },
+  { label: "Data usaha", to: "/usaha", icon: TbBuildingStore },
+  { label: "Permintaan", to: "/permintaan", icon: TbClipboardList },
+  { label: "Wilayah", to: "/wilayah", icon: TbMap2 },
+];
+
+function isPathActive(pathname: string, item: NavItem) {
+  if (item.end) return pathname === item.to;
+  return pathname === item.to || pathname.startsWith(`${item.to}/`);
+}
+
+/** Satu sumber kebenaran untuk sidebar, bottom nav, pencarian, dan judul halaman. */
+function useNavigation() {
+  const { pathname } = useLocation();
+  const items = NAV_ITEMS.map((item) => ({
+    ...item,
+    active: isPathActive(pathname, item),
+  }));
+  const activeIndex = items.findIndex((item) => item.active);
+  return { items, activeIndex, current: items[activeIndex] };
+}
+
+type ResolvedNavItem = ReturnType<typeof useNavigation>["items"][number];
+
+function BrandMark() {
+  return (
+    <span className="flex size-8 items-center justify-center border border-radar-border bg-white inset-shadow-sm p-1">
+      <img src="/KekrIcon.svg" alt="" className="size-full object-contain" />
+    </span>
+  );
+}
+
+function MobileBottomNav({
+  items,
+  activeIndex,
+}: {
+  items: ResolvedNavItem[];
+  activeIndex: number;
+}) {
+  const count = items.length;
+
+  return (
+    <nav
+      aria-label="Navigasi utama"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 border border-radar-border bg-radar-surface/90 shadow-lg shadow-black/5 backdrop-blur-xl md:hidden"
+    >
+      <ul
+        className="relative grid p-1"
+        style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+      >
+        <li
+          aria-hidden
+          className={`pointer-events-none absolute inset-y-1 left-1 bg-radar-soft transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
+            activeIndex < 0 ? "opacity-0" : "opacity-100"
+          }`}
+          style={{
+            width: `calc((100% - 0.5rem) / ${count})`,
+            transform: `translateX(${Math.max(activeIndex, 0) * 100}%)`,
+          }}
+        />
+
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <li key={item.to} className="relative">
+              <Link
+                to={item.to}
+                aria-current={item.active ? "page" : undefined}
+                className="flex h-14 w-full flex-col items-center justify-center gap-1 outline-none transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-radar-primary/40 active:scale-95 motion-reduce:transition-none"
+              >
+                <Icon
+                  className={`size-5 transition-colors duration-200 ${
+                    item.active ? "text-radar-primary" : "text-radar-ink"
+                  }`}
+                />
+                <span
+                  className={`text-[11px] leading-none transition-colors duration-200 ${
+                    item.active
+                      ? "font-semibold text-radar-primary"
+                      : "font-medium text-radar-ink"
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Layout                                                                    */
+/* -------------------------------------------------------------------------- */
 
 export function DashboardLayout({
   children,
-  pageTitle = "Ringkasan",
+  pageTitle,
 }: {
   children: ReactNode;
   pageTitle?: string;
 }) {
   const { account, logout, isLoggingOut, logoutError } = useAuth();
+  const { items, activeIndex, current } = useNavigation();
+
+  const title = pageTitle ?? current?.label ?? "Ringkasan";
   const name = account?.name || account?.email || "Pengguna";
-  const roleLabel = account?.role === "admin" ? "Administrator" : "Pengguna";
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0))
-    .join("")
-    .toUpperCase();
+  const user: UserInfo = {
+    name,
+    roleLabel: account?.role === "admin" ? "Administrator" : "Pengguna",
+    avatarUrl: account?.avatar_url,
+    initials: name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0))
+      .join("")
+      .toUpperCase(),
+  };
 
   return (
-    <div className="min-h-screen bg-radar-canvas text-radar-ink">
-      <header className="sticky top-0 z-30 border-b border-radar-border/80 bg-radar-surface/95 backdrop-blur">
-        <div className="mx-auto grid min-h-18 max-w-360 grid-cols-[auto_1fr] items-center gap-x-4 px-4 sm:px-7 lg:grid-cols-[auto_1fr_auto] lg:px-10">
-          <Link
-            to="/"
-            className="col-start-1 row-start-1 inline-flex min-w-0 items-center gap-3"
-            aria-label="Radar UMKM, ringkasan"
-          >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl">
-              <img src="/KekrIcon.svg" alt="" />
-            </span>
-            <span className="hidden min-w-0 sm:block">
-              <span className="block truncate text-sm font-bold tracking-tight text-radar-primary">
-                Radar UMKM
-              </span>
-              <span className="mt-0.5 block text-[10px] font-semibold tracking-[0.16em] text-radar-muted">
-                DIGITAL INSIGHT
-              </span>
-            </span>
-          </Link>
-
-          <nav
-            aria-label="Navigasi utama"
-            className="col-span-2 row-start-2 flex min-w-0 items-center gap-1 overflow-x-auto pb-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:justify-center lg:pb-0"
-          >
-            {navigationItems.map((item) =>
-              item.active ? (
-                <Link
-                  key={item.label}
-                  to="/"
-                  aria-current="page"
-                  className="shrink-0 border-b-2 border-radar-primary px-3 py-3 text-sm font-semibold text-radar-primary"
-                >
-                  {item.label}
-                </Link>
-              ) : (
-                <button
-                  key={item.label}
-                  type="button"
-                  disabled
-                  title={`${item.label} — segera hadir`}
-                  className="shrink-0 border-b-2 border-transparent px-3 py-3 text-sm font-medium text-radar-muted/70"
-                >
-                  {item.label}
-                </button>
-              ),
-            )}
-          </nav>
-
-          <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-end gap-3 lg:col-start-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-radar-blue-soft text-xs font-semibold text-radar-primary sm:hidden">
-              {initials}
-            </span>
-            <div className="hidden min-w-0 text-right sm:block">
-              <p className="max-w-40 truncate text-sm font-semibold text-radar-ink">
-                {name}
-              </p>
-              <p className="text-xs text-radar-muted">{roleLabel}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => logout()}
-              disabled={isLoggingOut}
-              aria-label={isLoggingOut ? "Sedang keluar" : "Keluar dari akun"}
-              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-radar-border bg-radar-surface px-3 text-sm font-medium text-radar-primary transition hover:border-radar-primary/20 hover:bg-radar-soft disabled:cursor-wait disabled:opacity-60"
+    <TooltipProvider>
+      <SidebarProvider>
+        {/* Sidebar hanya untuk desktop. Di mobile diganti bottom navigation. */}
+        <Sidebar
+          collapsible="icon"
+          className="**:data-[slot=sidebar-inner]:border-radar-border **:data-[slot=sidebar-inner]:bg-radar-surface **:data-[slot=sidebar-inner]:text-radar-ink"
+        >
+          <SidebarHeader className="h-16 justify-center">
+            <Link
+              to="/"
+              aria-label="Kekr, ke beranda"
+              className="relative block size-8 outline-none focus-visible:ring-2 focus-visible:ring-radar-primary/40"
             >
-              <DashboardIcon name="logout" size={17} />
-              <span className="hidden sm:inline">
-                {isLoggingOut ? "Keluar…" : "Keluar"}
-              </span>
-            </button>
-          </div>
-        </div>
-      </header>
+              <BrandMark />
 
-      <main
-        aria-label={pageTitle}
-        className="mx-auto w-full max-w-[1440px] px-4 pb-10 pt-6 sm:px-7 sm:pt-8 lg:px-10"
-      >
-        {logoutError && (
-          <p
-            className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
-            role="alert"
+              <span className="pointer-events-none absolute top-1/2 left-10.5 flex -translate-y-1/2 flex-col whitespace-nowrap leading-tight transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0">
+                <span className="text-sm font-bold tracking-tight text-radar-primary">
+                  Kekr
+                </span>
+                <span className="text-xs font-medium text-radar-muted">
+                  Digital Insight
+                </span>
+              </span>
+            </Link>
+          </SidebarHeader>
+
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarMenu className="gap-1">
+                {items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <SidebarMenuItem key={item.to}>
+                      <SidebarMenuButton
+                        render={<Link to={item.to} />}
+                        isActive={item.active}
+                        tooltip={item.label}
+                        className="relative h-10 rounded-none text-radar-ink hover:bg-radar-soft/60 data-[active=true]:bg-radar-soft data-[active=true]:font-semibold data-[active=true]:text-radar-primary data-[active=true]:before:absolute data-[active=true]:before:inset-y-0 data-[active=true]:before:left-0 data-[active=true]:before:w-0.75 data-[active=true]:before:bg-radar-primary"
+                      >
+                        <Icon />
+                        <span>{item.label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroup>
+          </SidebarContent>
+        </Sidebar>
+
+        <SidebarInset className="min-h-svh bg-background">
+          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-radar-border/60 bg-radar-surface/90 px-3 backdrop-blur-xl md:h-16 md:gap-3 md:px-4">
+            {/* Kiri: trigger + breadcrumb (desktop) / logo + judul (mobile) */}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <SidebarTrigger
+                aria-label="Buka atau tutup navigasi"
+                className="-ml-1 hidden rounded-none text-radar-ink md:inline-flex"
+              />
+              <Link
+                to="/"
+                aria-label="Kekr, ke beranda"
+                className="outline-none focus-visible:ring-2 focus-visible:ring-radar-primary/40 md:hidden"
+              >
+                <BrandMark />
+              </Link>
+
+              <div className="flex min-w-0 items-center gap-2 text-sm">
+                <span className="hidden text-radar-muted md:inline">Kekr</span>
+                <span
+                  aria-hidden
+                  className="hidden text-radar-muted/50 md:inline"
+                >
+                  /
+                </span>
+                <h1 className="truncate text-base font-semibold text-radar-primary md:text-sm">
+                  {title}
+                </h1>
+              </div>
+            </div>
+
+            {/* Kanan: aksi cepat */}
+            <div className="flex shrink-0 items-center gap-0.5 md:gap-1.5">
+              <SearchPopover
+                quickLinks={items.map(({ label, to, icon }) => ({
+                  label,
+                  to,
+                  icon,
+                }))}
+              />
+              <NotificationPopover />
+              <ThemeToggle />
+              <span
+                aria-hidden
+                className="mx-1 hidden h-6 w-px bg-radar-border sm:block md:mx-1.5"
+              />
+              <UserMenu
+                user={user}
+                onLogout={() => logout()}
+                isLoggingOut={isLoggingOut}
+              />
+            </div>
+          </header>
+
+          <main
+            aria-label={title}
+            className="mx-auto w-full max-w-360 flex-1 p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-6"
           >
-            {logoutError instanceof Error
-              ? logoutError.message
-              : "Gagal keluar. Silakan coba lagi."}
-          </p>
-        )}
-        {children}
-        <footer className="mt-8 border-t border-radar-border/80 pt-5 text-xs text-radar-muted">
-          Data usaha bersumber dari informasi yang tampil secara publik.
-        </footer>
-      </main>
-    </div>
+            {logoutError && (
+              <p
+                role="alert"
+                className="mb-5 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-200"
+              >
+                {logoutError instanceof Error
+                  ? logoutError.message
+                  : "Gagal keluar. Silakan coba lagi."}
+              </p>
+            )}
+
+            {children}
+
+            <footer className="mt-10 text-xs text-radar-muted">
+              Data usaha bersumber dari informasi yang tampil secara publik.
+            </footer>
+          </main>
+        </SidebarInset>
+
+        <MobileBottomNav items={items} activeIndex={activeIndex} />
+      </SidebarProvider>
+    </TooltipProvider>
   );
 }
