@@ -103,7 +103,7 @@ export async function getAdminUsers(query: adminUserQuery, db: Database) {
       : null;
 
   return {
-    data,
+    items: data,
     nextCursor,
     hasNextPage,
   };
@@ -112,15 +112,21 @@ export async function getAdminUsers(query: adminUserQuery, db: Database) {
 export async function createAdminReviewService(
   db: Database,
   userId: number,
-  decision: "approved" | "rejected",
+  decision: "approved" | "rejected" | "suspended",
   reviewerId: number,
   note: string | null,
 ) {
   if (!userId || !reviewerId) {
     throw new Error("User ID and Reviewer ID must be provided");
   }
-  if (decision !== "approved" && decision !== "rejected") {
-    throw new Error("Decision must be either 'approved' or 'rejected'");
+  if (
+    decision !== "approved" &&
+    decision !== "rejected" &&
+    decision !== "suspended"
+  ) {
+    throw new Error(
+      "Decision must be either 'approved', 'rejected', or 'suspended'",
+    );
   }
 
   if (note && note.length > 500) {

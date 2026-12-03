@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, SQL } from "drizzle-orm";
 import type { Database } from "../db/index.js";
 import { users } from "../db/schema.js";
+import { nowEpoch } from "../util/time-config.js";
 
 export type GoogleUserRecord = {
   sub: string;
@@ -24,7 +25,10 @@ export async function updateUserPurpose(
 ) {
   const result = await db
     .update(users)
-    .set({ purpose })
+    .set({
+      purpose: purpose,
+      updatedAt: nowEpoch(),
+    })
     .where(
       and(eq(users.id, userId), inArray(users.status, ["pending", "approved"])),
     )
@@ -96,6 +100,7 @@ export async function findAdminUsers(
       reviewedAt: users.reviewedAt,
       reviewedBy: users.reviewedBy,
       reviewNote: users.reviewNote,
+      updatedAt: users.updatedAt,
       createdAt: users.createdAt,
     })
     .from(users)
@@ -107,7 +112,7 @@ export async function findAdminUsers(
 export async function createAdminReviewRepo(
   db: Database,
   userId: number,
-  decision: "approved" | "rejected",
+  decision: "approved" | "rejected" | "suspended",
   reviewerId: number,
   note: string | null,
 ) {
@@ -125,7 +130,7 @@ export async function createAdminReviewRepo(
     .update(users)
     .set({
       status: decision,
-      reviewedAt: Date.now(),
+      reviewedAt: nowEpoch(),
       reviewedBy: reviewerId,
       reviewNote: note,
     })

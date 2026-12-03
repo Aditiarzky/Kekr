@@ -295,12 +295,6 @@
     padding-left: 19px;
     color: var(--color-radar-muted);
   }
-  footer {
-    padding: 24px clamp(24px, 8vw, 120px);
-    color: var(--color-radar-muted);
-    font-size: 12px;
-    border-top: 1px solid var(--color-radar-border);
-  }
 }
 
 :root {

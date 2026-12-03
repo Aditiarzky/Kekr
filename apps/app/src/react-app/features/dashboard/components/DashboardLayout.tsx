@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   TbBuildingStore,
   TbClipboardList,
+  TbInfoCircle,
   TbLayoutDashboard,
   TbMap2,
   TbSettingsAutomation,
@@ -277,7 +278,7 @@ export function DashboardLayout({
               </Link>
 
               <div className="flex min-w-0 items-center gap-2 text-sm">
-                <h1 className="truncate font-semibold text-radar-primary text-base">
+                <h1 className="truncate font-semibold text-radar-primary text-base md:text-xl">
                   {title}
                 </h1>
               </div>
@@ -322,11 +323,32 @@ export function DashboardLayout({
             )}
 
             {children}
-
-            <footer className="mt-10 text-xs text-radar-muted">
-              Data usaha bersumber dari informasi yang tampil secara publik.
-            </footer>
           </main>
+
+          <footer className="border-t p-4 border-radar-border/70 bg-radar-surface/50">
+            <div className="mx-auto flex w-full max-w-360 flex-col gap-4 pt-5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] text-xs text-radar-muted sm:flex-row sm:items-center sm:justify-between md:px-6 md:py-5">
+              <div className="flex items-start gap-3">
+                <TbInfoCircle
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-radar-primary/75"
+                />
+                <div className="space-y-1">
+                  <p className="font-semibold text-radar-ink">Tentang data</p>
+                  <p>
+                    Data usaha ditampilkan berdasarkan informasi yang tersedia
+                    secara publik.
+                  </p>
+                </div>
+              </div>
+              <p className="border-t border-radar-border/60 pt-3 sm:border-0 sm:pt-0 sm:text-right">
+                &copy; {new Date().getFullYear()} Kekr
+                <span aria-hidden="true" className="px-1.5">
+                  ·
+                </span>
+                Digital Insight
+              </p>
+            </div>
+          </footer>
         </SidebarInset>
 
         <MobileBottomNav items={items} activeIndex={activeIndex} />

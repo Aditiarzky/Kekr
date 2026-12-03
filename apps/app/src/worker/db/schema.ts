@@ -10,7 +10,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-const epochNow = sql`(cast(strftime('%s','now') as integer))`;
+const epochNow = () => sql`(unixepoch())`;
 
 export const users = sqliteTable(
   "users",
@@ -28,7 +28,11 @@ export const users = sqliteTable(
     reviewedBy: integer("reviewed_by").references((): any => users.id),
     reviewedAt: integer("reviewed_at"),
     reviewNote: text("review_note"),
-    createdAt: integer("created_at").notNull().default(epochNow),
+    updatedAt: integer("updated_at")
+      .notNull()
+      .$defaultFn(() => Math.floor(Date.now() / 1000))
+      .$onUpdateFn(() => Math.floor(Date.now() / 1000)),
+    createdAt: integer("created_at").notNull().default(epochNow()),
   },
   (t) => [
     index("idx_users_status").on(t.status),
@@ -48,7 +52,7 @@ export const sessions = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     expiresAt: integer("expires_at").notNull(),
-    createdAt: integer("created_at").notNull().default(epochNow),
+    createdAt: integer("created_at").notNull().default(epochNow()),
   },
   (t) => [index("idx_sessions_user").on(t.userId)],
 );
@@ -57,7 +61,7 @@ export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
   description: text("description"),
-  updatedAt: integer("updated_at").notNull().default(epochNow),
+  updatedAt: integer("updated_at").notNull().default(epochNow()),
 });
 
 export const regions = sqliteTable(
@@ -104,7 +108,7 @@ export const runners = sqliteTable("runners", {
   tokenHash: text("token_hash").notNull(),
   version: text("version"),
   lastSeenAt: integer("last_seen_at"),
-  createdAt: integer("created_at").notNull().default(epochNow),
+  createdAt: integer("created_at").notNull().default(epochNow()),
 });
 
 export const coverage = sqliteTable(
@@ -123,7 +127,7 @@ export const coverage = sqliteTable(
     status: text("status").notNull().default("queued"),
     lastFetchedAt: integer("last_fetched_at"),
     resultCount: integer("result_count"),
-    createdAt: integer("created_at").notNull().default(epochNow),
+    createdAt: integer("created_at").notNull().default(epochNow()),
   },
   (t) => [
     uniqueIndex("uq_coverage_category_region").on(t.categoryId, t.regionCode),
@@ -153,7 +157,7 @@ export const jobs = sqliteTable(
     leaseExpiresAt: integer("lease_expires_at"),
     error: text("error"),
     resultCount: integer("result_count"),
-    createdAt: integer("created_at").notNull().default(epochNow),
+    createdAt: integer("created_at").notNull().default(epochNow()),
     startedAt: integer("started_at"),
     finishedAt: integer("finished_at"),
   },
@@ -199,7 +203,7 @@ export const usageLog = sqliteTable(
     refJobId: integer("ref_job_id").references(() => jobs.id, {
       onDelete: "set null",
     }),
-    createdAt: integer("created_at").notNull().default(epochNow),
+    createdAt: integer("created_at").notNull().default(epochNow()),
   },
   (t) => [
     index("idx_usage_user_period").on(t.userId, t.kind, t.period),
@@ -232,8 +236,8 @@ export const places = sqliteTable(
     hasHours: integer("has_hours").notNull().default(0),
     hasAbout: integer("has_about").notNull().default(0),
     rawJson: text("raw_json"),
-    firstSeenAt: integer("first_seen_at").notNull().default(epochNow),
-    lastFetchedAt: integer("last_fetched_at").notNull().default(epochNow),
+    firstSeenAt: integer("first_seen_at").notNull().default(epochNow()),
+    lastFetchedAt: integer("last_fetched_at").notNull().default(epochNow()),
   },
   (t) => [
     index("idx_places_region").on(t.regionCode),
