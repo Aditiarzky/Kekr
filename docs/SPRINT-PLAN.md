@@ -153,6 +153,27 @@ Item berikut tidak masuk target MVP kecuali diprioritaskan ulang:
 - Optimasi cache/kueri setelah metrik produksi menunjukkan kebutuhan.
 - Pendaftaran umum setelah OAuth consent screen, kebijakan privasi, kuota, dan operasi disetujui.
 
+### Personalisasi wilayah dan pantau usaha
+
+Usulan backlog produk; belum dimasukkan ke komitmen sprint. Tujuannya membuat data dashboard relevan bagi tiap pengguna dan mengurangi query/pemuatan seluruh data yang tidak dibutuhkan.
+
+**Keputusan awal**
+
+- Saat onboarding, tawarkan saran kabupaten/kota dari geolokasi browser hanya setelah pengguna memberi izin. Pengguna mengonfirmasi saran tersebut; bila izin ditolak, sediakan pemilihan manual.
+- Metode pemetaan koordinat menjadi kode kabupaten/kota (dataset batas wilayah atau layanan geocoding) masih perlu dipilih; jangan menyimpan koordinat mentah.
+- Pengguna dapat memantau maksimal 15 kabupaten/kota, termasuk wilayah default. Simpan kode wilayah saja, bukan koordinat/alamat perangkat.
+- Pengguna dapat memantau usaha tertentu untuk mengetahui perubahan datanya.
+- Schema dasar memakai `user_monitored_regions` (dengan penanda wilayah default) dan `user_place_watches`. Relasi ini hanya menyimpan pilihan pengguna; belum membuat atau mengirim notifikasi.
+
+**Pekerjaan dan kriteria penerimaan saat diprioritaskan**
+
+- API onboarding/pengelolaan wilayah memvalidasi level kabupaten/kota dan batas 15 di server; satu pengguna hanya memiliki satu wilayah default.
+- Halaman Wilayah memungkinkan pengguna melihat, menambah, menghapus, dan menetapkan wilayah default; wilayah awal dapat disarankan dari browser dengan persetujuan eksplisit.
+- Beranda dan daftar usaha hanya memuat wilayah pantauan; pengguna dapat menambahkan wilayah lain melalui halaman Wilayah atau alur yang relevan di data usaha, dengan batas 15 tetap berlaku.
+- Aksi pantau/berhenti memantau usaha idempotent dan tidak mengubah record usaha bersama.
+- Daftar usaha, halaman detail, dan ringkasan tetap memiliki loading, empty, dan error state serta memakai filter/index yang sesuai.
+- Tentukan event perubahan, kanal, preferensi, serta retensi notifikasi dalam refinement terpisah sebelum menambah tabel notifikasi atau mengirim alert.
+
 ## Scrum cadence dan Definition of Ready/Done
 
 **Cadence per sprint:** Sprint Planning (goal, capacity, acceptance), Daily Scrum singkat, refinement minimal sekali per sprint, Sprint Review/UAT dengan PO, dan Retrospective dengan satu atau dua tindakan perbaikan yang ditugaskan.

@@ -36,6 +36,8 @@ export const users = sqliteTable(
   },
   (t) => [
     index("idx_users_status").on(t.status),
+    // Index untuk mempercepat orderBy(desc(users.createdAt), desc(users.id))
+    index("idx_users_created_id").on(t.createdAt, t.id),
     check("ck_users_role", sql`${t.role} IN ('user','admin')`),
     check(
       "ck_users_status",
@@ -82,6 +84,28 @@ export const regions = sqliteTable(
       "ck_regions_kind",
       sql`${t.kind} IS NULL OR ${t.kind} IN ('kabupaten','kota')`,
     ),
+  ],
+);
+
+export const userMonitoredRegions = sqliteTable(
+  "user_monitored_regions",
+  {
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    regionCode: text("region_code")
+      .notNull()
+      .references(() => regions.code, { onDelete: "cascade" }),
+    isDefault: integer("is_default").notNull().default(0),
+    createdAt: integer("created_at").notNull().default(epochNow()),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.regionCode] }),
+    index("idx_user_monitored_regions_region").on(t.regionCode, t.userId),
+    uniqueIndex("uq_user_monitored_regions_default")
+      .on(t.userId)
+      .where(sql`${t.isDefault} = 1`),
+    check("ck_user_monitored_regions_is_default", sql`${t.isDefault} IN (0,1)`),
   ],
 );
 
@@ -163,6 +187,14 @@ export const jobs = sqliteTable(
   },
   (t) => [
     index("idx_jobs_claim").on(t.status, t.priority, t.createdAt),
+    // Covering index: mencakup filter (requestedBy) dan semua kolom yang dihitung
+    index("idx_jobs_user_stats").on(
+      t.requestedBy,
+      t.status,
+      t.type,
+      t.resultCount,
+      t.createdAt,
+    ),
     uniqueIndex("uq_jobs_scrape_active")
       .on(t.coverageId)
       .where(sql`${t.type} = 'scrape' AND ${t.status} IN ('queued','running')`),
@@ -254,6 +286,23 @@ export const places = sqliteTable(
       "ck_places_website_type",
       sql`${t.websiteType} IN ('none','website','instagram','facebook','tiktok','whatsapp','linkinbio','marketplace','other')`,
     ),
+  ],
+);
+
+export const userPlaceWatches = sqliteTable(
+  "user_place_watches",
+  {
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    placeId: integer("place_id")
+      .notNull()
+      .references(() => places.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at").notNull().default(epochNow()),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.placeId] }),
+    index("idx_user_place_watches_place").on(t.placeId, t.userId),
   ],
 );
 

@@ -248,3 +248,27 @@ Runner (`.env`, jangan di-commit): `API_BASE_URL`, `RUNNER_ID`, `RUNNER_TOKEN`.
 5. Uji satu kabupaten end-to-end: ukur kecepatan, tingkat blokir, ukuran database, dan CPU per request. Hasilnya dipakai menetapkan kuota global.
 6. Pengayaan (klasifikasi website, crawl), skor, lalu antarmuka tabel dan filter.
 7. Kuota, peta, export, laporan per usaha.
+
+## 15. Personalisasi wilayah dan pantau usaha
+
+Tujuan fitur ini adalah menampilkan data yang relevan untuk setiap pengguna dan menghindari pemuatan seluruh data usaha tanpa kebutuhan.
+
+### Wilayah pantauan
+
+- Pengguna menetapkan kabupaten/kota yang ingin dipantau; maksimal 15 wilayah aktif per pengguna, termasuk wilayah default.
+- Saat onboarding, lokasi browser hanya digunakan sebagai saran setelah izin diberikan. Pengguna harus mengonfirmasi wilayah yang disarankan; jika izin tidak diberikan, pengguna dapat memilih kabupaten/kota secara manual.
+- Cara mengubah koordinat browser menjadi kode kabupaten/kota (dataset batas wilayah atau layanan geocoding) belum dipilih; jangan menyimpan koordinat mentah.
+- Simpan hanya kode wilayah yang dipilih, bukan koordinat atau alamat presisi dari perangkat.
+- Satu wilayah dapat ditandai sebagai default untuk menentukan cakupan awal dashboard. Relasi disimpan di `user_monitored_regions`; satu pengguna paling banyak memiliki satu wilayah default.
+- Batas maksimum 15 dan validasi bahwa pilihan adalah tingkat kabupaten/kota harus ditegakkan server-side saat fitur API dibuat.
+- Daftar, ringkasan, dan pencarian data usaha pengguna dibatasi ke wilayah pantau. Untuk menjelajahi wilayah lain, pengguna menambahkannya ke daftar pantauan selama belum melewati batas.
+
+### Usaha yang dipantau
+
+- Pengguna dapat menyimpan usaha untuk memantau perubahan datanya; hubungan pengguna-usaha disimpan di `user_place_watches`.
+- Menambah atau menghapus pantauan tidak mengubah data usaha bersama yang tersimpan di `places`.
+- Relasi wilayah dan usaha menjadi dasar untuk personalisasi; keduanya belum mengirim notifikasi.
+
+### Notifikasi — belum ditentukan
+
+Detail perubahan yang memicu notifikasi, kanal pengiriman, preferensi pengguna, dan retensi notifikasi belum diputuskan. Tabel/event notifikasi tidak ditambahkan pada migrasi ini; tentukan kebutuhan tersebut sebelum mengimplementasikan sistem notifikasi.

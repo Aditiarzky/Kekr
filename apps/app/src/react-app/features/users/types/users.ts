@@ -1,13 +1,33 @@
 import { AuthUser } from "../../../features/auth/types/auth.types";
 
 export type UserItem = AuthUser & {
-  quotaRequestsMonthly: number;
-  quotaExportMonthly: number;
-  reviewedBy?: number;
-  reviewedAt?: number;
-  reviewNote?: string;
+  quotaRequestsMonthly: number | null;
+  quotaExportMonthly: number | null;
+  reviewedBy: number | null;
+  reviewedAt: number | null;
+  reviewNote: string | null;
   createdAt: number;
   updatedAt: number;
+  jobStats: {
+    totalJobs: number;
+    doneJobs: number;
+    failedJobs: number;
+    activeJobs: number;
+    totalResults: number;
+    lastJobAt: number | null;
+  };
+  quotaStats: {
+    requestsLimit: number | null;
+    requestsUsed: number;
+    exportsLimit: number | null;
+    exportsUsed: number;
+  };
+  monitoringStats: {
+    monitoredRegionsCount: number;
+    defaultRegionCode: string | null;
+    defaultRegionName: string | null;
+    watchedPlacesCount: number;
+  };
 };
 
 export type UsersResponse = UserItem;

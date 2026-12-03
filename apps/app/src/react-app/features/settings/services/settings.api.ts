@@ -2,7 +2,7 @@ import { api } from "../../../lib/api";
 import {
   AdminSettingsListResponse,
   AdminSettingsPayload,
-} from "../../users/types/settings";
+} from "../types/settings";
 
 // 3. GET Admin Settings
 export function fetchAdminSettings() {

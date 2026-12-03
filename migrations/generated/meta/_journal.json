@@ -15,6 +15,13 @@
       "when": 1796182038880,
       "tag": "0001_curly_tigra",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796287873447,
+      "tag": "0002_complex_sebastian_shaw",
+      "breakpoints": true
     }
   ]
 }

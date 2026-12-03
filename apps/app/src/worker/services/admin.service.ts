@@ -88,7 +88,8 @@ export async function getAdminUsers(query: adminUserQuery, db: Database) {
   }
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-  const rows = await findAdminUsers(db, whereClause, limit);
+  const currentPeriod = new Date().toISOString().slice(0, 7); 
+  const rows = await findAdminUsers(db, whereClause, limit, currentPeriod);
 
   const hasNextPage = rows.length > limit;
   const data = hasNextPage ? rows.slice(0, limit) : rows;
