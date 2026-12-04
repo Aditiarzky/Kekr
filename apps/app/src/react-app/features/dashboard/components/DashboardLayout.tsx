@@ -261,7 +261,7 @@ export function DashboardLayout({
           </SidebarContent>
         </Sidebar>
 
-        <SidebarInset className="min-h-svh bg-background">
+        <SidebarInset className="min-h-svh min-w-0 bg-background">
           <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-radar-border/60 bg-radar-surface/90 px-3 backdrop-blur-xl md:h-16 md:gap-3 md:px-4">
             {/* Kiri: trigger + breadcrumb (desktop) / logo + judul (mobile) */}
             <div className="flex min-w-0 items-center gap-2.5">

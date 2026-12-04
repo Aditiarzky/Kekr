@@ -1,22 +1,35 @@
-import { and, eq, lt, or, SQL } from "drizzle-orm";
-import { users } from "../db/schema";
+import { and, eq, lt, or } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { users } from "../db/schema.js";
 import {
   findAdminUsers,
   createAdminReviewRepo,
-} from "../models/user.repository";
-import { Database } from "../db";
+  findAdminUserRoleRepo,
+  updateAdminUserRoleRepo,
+} from "../models/user.repository.js";
+import type { Database } from "../db/index.js";
 import {
   getAdminSettingsRepo,
   updateAdminSettingsRepo,
-} from "../models/setting.repository";
+} from "../models/setting.repository.js";
 import {
   ADMIN_SETTING_DEFINITIONS,
-  AdminSettingKey,
+  type AdminSettingKey,
   updateAdminSettingsSchema,
-} from "../util/setting-config";
+} from "../util/setting-config.js";
 
-const VALID_STATUSES = ["pending", "approved", "rejected"] as const;
+const VALID_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+  "suspended",
+] as const;
 const MAX_LIMIT = 50;
+type AdminUserStatus = (typeof VALID_STATUSES)[number];
+
+function isAdminUserStatus(status: string): status is AdminUserStatus {
+  return VALID_STATUSES.some((validStatus) => validStatus === status);
+}
 
 interface adminUserQuery {
   status?: string;
@@ -29,26 +42,29 @@ export type adminSettingsBody = {
 };
 
 function encodeCursor(payload: {
-  createdAt: Date;
-  id: string | number;
+  createdAt: number;
+  id: number;
 }): string {
   return Buffer.from(JSON.stringify(payload)).toString("base64url");
 }
 
 function decodeCursor(cursor: string): {
-  createdAt: Date;
-  id: string | number;
+  createdAt: number;
+  id: number;
 } {
   try {
     const json = Buffer.from(cursor, "base64url").toString("utf-8");
     const parsed = JSON.parse(json);
-    const date = new Date(parsed.createdAt);
 
-    if (!parsed.id || Number.isNaN(date.getTime())) {
+    if (
+      !Number.isSafeInteger(parsed.createdAt) ||
+      !Number.isSafeInteger(parsed.id) ||
+      parsed.id < 1
+    ) {
       throw new Error("Invalid cursor structure");
     }
 
-    return { createdAt: date, id: parsed.id };
+    return { createdAt: parsed.createdAt, id: parsed.id };
   } catch {
     throw new Error("VALIDATION_ERROR: Format cursor tidak valid");
   }
@@ -56,12 +72,12 @@ function decodeCursor(cursor: string): {
 
 export async function getAdminUsers(query: adminUserQuery, db: Database) {
   //validasi query status
-  if (query.status && !VALID_STATUSES.includes(query.status as any)) {
+  if (query.status && !isAdminUserStatus(query.status)) {
     throw new Error(`Invalid status: ${query.status}`);
   }
   //validasi query limit
   const limit = query.limit ?? 10;
-  if (limit && (limit < 1 || limit > MAX_LIMIT)) {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new Error(
       `Invalid limit: ${limit}. Must be between 1 and ${MAX_LIMIT}`,
     );
@@ -78,10 +94,10 @@ export async function getAdminUsers(query: adminUserQuery, db: Database) {
     const decoded = decodeCursor(query.cursor);
     conditions.push(
       or(
-        lt(users.createdAt, decoded.createdAt.getTime()),
+        lt(users.createdAt, decoded.createdAt),
         and(
-          lt(users.id, Number(decoded.id)),
-          eq(users.createdAt, decoded.createdAt.getTime()),
+          lt(users.id, decoded.id),
+          eq(users.createdAt, decoded.createdAt),
         ),
       )!,
     );
@@ -98,7 +114,7 @@ export async function getAdminUsers(query: adminUserQuery, db: Database) {
   const nextCursor =
     hasNextPage && lastItem
       ? encodeCursor({
-          createdAt: new Date(lastItem.createdAt),
+          createdAt: lastItem.createdAt,
           id: lastItem.id,
         })
       : null;
@@ -108,6 +124,79 @@ export async function getAdminUsers(query: adminUserQuery, db: Database) {
     nextCursor,
     hasNextPage,
   };
+}
+
+type AdminUserRole = "user" | "admin";
+type AdminUserRoleErrorStatus = 403 | 404 | 409;
+
+export class AdminUserRoleError extends Error {
+  constructor(
+    message: string,
+    readonly status: AdminUserRoleErrorStatus,
+  ) {
+    super(message);
+    this.name = "AdminUserRoleError";
+  }
+}
+
+export async function updateAdminUserRoleService(
+  db: Database,
+  userId: number,
+  actorId: number,
+  role: AdminUserRole,
+) {
+  if (userId === actorId) {
+    throw new AdminUserRoleError(
+      "Anda tidak dapat mengubah role akun sendiri.",
+      403,
+    );
+  }
+
+  const currentUser = await findAdminUserRoleRepo(db, userId);
+  if (!currentUser) {
+    throw new AdminUserRoleError("Pengguna tidak ditemukan.", 404);
+  }
+
+  if (currentUser.role === role) {
+    return currentUser;
+  }
+
+  if (role === "admin" && currentUser.status !== "approved") {
+    throw new AdminUserRoleError(
+      "Hanya pengguna yang disetujui yang dapat menjadi administrator.",
+      409,
+    );
+  }
+
+  const updatedUser = await updateAdminUserRoleRepo(db, userId, role);
+  if (updatedUser) {
+    return updatedUser;
+  }
+
+  const latestUser = await findAdminUserRoleRepo(db, userId);
+  if (!latestUser) {
+    throw new AdminUserRoleError("Pengguna tidak ditemukan.", 404);
+  }
+  if (latestUser.role === role) {
+    return latestUser;
+  }
+  if (role === "user" && latestUser.role === "admin") {
+    throw new AdminUserRoleError(
+      "Administrator aktif terakhir tidak dapat diturunkan rolenya.",
+      409,
+    );
+  }
+  if (role === "admin" && latestUser.status !== "approved") {
+    throw new AdminUserRoleError(
+      "Hanya pengguna yang disetujui yang dapat menjadi administrator.",
+      409,
+    );
+  }
+
+  throw new AdminUserRoleError(
+    "Role pengguna berubah bersamaan. Muat ulang data lalu coba lagi.",
+    409,
+  );
 }
 
 export async function createAdminReviewService(

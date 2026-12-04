@@ -118,7 +118,7 @@ export async function findAdminUsers(
       .from(users)
       .where(whereClause)
       .orderBy(desc(users.createdAt), desc(users.id))
-      .limit(limit),
+      .limit(limit + 1),
   );
 
   // 2. Statistik Jobs
@@ -277,6 +277,43 @@ export async function findAdminUsers(
     .leftJoin(regionStatsSq, eq(targetUsers.id, regionStatsSq.userId))
     .leftJoin(watchStatsSq, eq(targetUsers.id, watchStatsSq.userId))
     .orderBy(desc(targetUsers.createdAt), desc(targetUsers.id));
+}
+
+export async function findAdminUserRoleRepo(db: Database, userId: number) {
+  return db
+    .select({ id: users.id, role: users.role, status: users.status })
+    .from(users)
+    .where(eq(users.id, userId))
+    .get();
+}
+
+export async function updateAdminUserRoleRepo(
+  db: Database,
+  userId: number,
+  role: "user" | "admin",
+) {
+  const where =
+    role === "admin"
+      ? and(eq(users.id, userId), eq(users.status, "approved"))
+      : and(
+          eq(users.id, userId),
+          sql`(
+            "users"."role" <> 'admin'
+            OR "users"."status" <> 'approved'
+            OR (
+              SELECT COUNT(*) FROM "users" AS active_admins
+              WHERE active_admins."role" = 'admin'
+                AND active_admins."status" = 'approved'
+            ) > 1
+          )`,
+        );
+
+  return db
+    .update(users)
+    .set({ role, updatedAt: nowEpoch() })
+    .where(where)
+    .returning({ id: users.id, role: users.role, status: users.status })
+    .get();
 }
 
 export async function createAdminReviewRepo(

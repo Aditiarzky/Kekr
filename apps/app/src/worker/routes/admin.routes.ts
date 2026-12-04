@@ -8,6 +8,7 @@ import {
   createAdminReview,
   findAdminUsers,
   getAdminSettings,
+  updateAdminUserRole,
   updateAdminSettings,
 } from "../controllers/admin.controlles.js";
 
@@ -35,6 +36,10 @@ adminRoutes.get("/users", (c) => {
 
 adminRoutes.patch("/users/:id/review", (c) => {
   return createAdminReview(c);
+});
+
+adminRoutes.patch("/users/:id/role", (c) => {
+  return updateAdminUserRole(c);
 });
 
 adminRoutes.get("/settings", (c) => {

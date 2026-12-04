@@ -1,7 +1,7 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap");
 
 @custom-variant dark (&:is(.dark *));
 
@@ -46,7 +46,7 @@
 
 @layer components {
   :root {
-    font-family: "Noto Sans Variable", sans-serif, "Gambarino-Regular", serif;
+    font-family: var(--font-sans);
     color: var(--color-radar-ink);
     background: var(--color-radar-canvas);
     font-synthesis: none;
@@ -83,7 +83,7 @@
     border-radius: 11px;
     color: var(--color-radar-primary-foreground);
     background: var(--color-radar-primary);
-    font-family: "Gambarino-Regular", serif;
+    font-family: "Playfair Display", serif;
     font-size: 22px;
   }
   .brand-icon {
@@ -251,11 +251,9 @@
   h1 {
     max-width: 680px;
     margin: 18px 0;
-    font-family: "Gambarino-Regular", serif;
+    font-family: "Fraunces", serif;
     font-size: clamp(42px, 7vw, 68px);
-    font-weight: 500;
-    line-height: 1.05;
-    letter-spacing: -0.04em;
+    font-weight: 400;
   }
   .intro {
     max-width: 590px;
@@ -367,7 +365,7 @@
 }
 
 @theme inline {
-  --font-sans: "Noto Sans Variable", sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-heading: "Gambarino-Regular", serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -418,5 +416,42 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+@keyframes users-detail-enter {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes users-detail-exit {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+::view-transition-old(.users-detail-update) {
+  animation: users-detail-exit 450ms ease-in both;
+}
+
+::view-transition-new(.users-detail-update) {
+  animation: users-detail-enter 350ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.users-detail-update),
+  ::view-transition-new(.users-detail-update) {
+    animation-duration: 1ms;
   }
 }

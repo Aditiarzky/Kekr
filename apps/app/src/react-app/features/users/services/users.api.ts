@@ -1,6 +1,10 @@
 import { adminSettingsBody } from "../../../../worker/services/admin.service";
 import { api, PaginatedApiResponse } from "../../../lib/api";
-import { AdminReviewPayload, UsersResponse } from "../types/users";
+import {
+  AdminReviewPayload,
+  AdminUserRolePayload,
+  UsersResponse,
+} from "../types/users";
 
 // 1. GET List Users (otomatis menyusun ?status=...&limit=...&cursor=...)
 export function fetchUsers(params?: {
@@ -16,5 +20,12 @@ export function fetchUsers(params?: {
 
 // 2. PATCH Review User (Approve / Reject)
 export function reviewUser(payload: AdminReviewPayload) {
-  return api.patch(`/api/admin/users/${payload.userId}/review`, payload);
+  const { userId, decision, note } = payload;
+  return api.patch(`/api/admin/users/${userId}/review`, { decision, note });
+}
+
+export function updateAdminUserRole(payload: AdminUserRolePayload) {
+  return api.patch(`/api/admin/users/${payload.userId}/role`, {
+    role: payload.role,
+  });
 }

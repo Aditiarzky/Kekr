@@ -1,6 +1,7 @@
 import { AuthUser } from "../../../features/auth/types/auth.types";
 
-export type UserItem = AuthUser & {
+export type UserItem = Omit<AuthUser, "avatar_url"> & {
+  avatarUrl: string | null;
   quotaRequestsMonthly: number | null;
   quotaExportMonthly: number | null;
   reviewedBy: number | null;
@@ -35,6 +36,10 @@ export type UsersResponse = UserItem;
 export type AdminReviewPayload = {
   userId: number;
   decision: "approved" | "rejected" | "suspended";
-  reviewerId: number;
   note: string | null;
+};
+
+export type AdminUserRolePayload = {
+  userId: number;
+  role: "user" | "admin";
 };

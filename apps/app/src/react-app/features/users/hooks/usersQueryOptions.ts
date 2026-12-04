@@ -1,5 +1,12 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions } from "@tanstack/react-query";
 import { fetchUsers } from "../services/users.api";
+
+export type UsersFilter =
+  | "all"
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "suspended";
 
 export const userKeys = {
   all: ["users"] as const,
@@ -10,10 +17,23 @@ export const userKeys = {
   detail: (id: number) => [...userKeys.details(), id] as const,
 };
 
-export const getUsersQueryOptions = (params?: Record<string, unknown>) => {
-  return queryOptions({
-    queryKey: userKeys.list(params || {}),
-    queryFn: () => fetchUsers(params),
-    staleTime: 5 * 60 * 1000, // 5 menit
+export function getUsersInfiniteQueryOptions(params: {
+  status: UsersFilter;
+  limit: number;
+}) {
+  return infiniteQueryOptions({
+    queryKey: userKeys.list(params),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      fetchUsers({
+        status: params.status === "all" ? undefined : params.status,
+        cursor: pageParam,
+        limit: params.limit,
+      }),
+    getNextPageParam: (lastPage) =>
+      lastPage.data.hasNextPage
+        ? (lastPage.data.nextCursor ?? undefined)
+        : undefined,
+    staleTime: 5 * 60 * 1000,
   });
-};
+}

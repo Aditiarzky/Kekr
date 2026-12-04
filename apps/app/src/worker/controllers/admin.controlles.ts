@@ -1,11 +1,24 @@
 import { Context } from "hono";
+import { z } from "zod";
 import { AppEnv } from "../types";
 import {
+  AdminUserRoleError,
   createAdminReviewService,
   getAdminSettingsService,
   getAdminUsers,
   updateAdminSettingsService,
+  updateAdminUserRoleService,
 } from "../services/admin.service";
+
+const adminUserRoleSchema = z
+  .object({ role: z.enum(["user", "admin"]) })
+  .strict();
+const adminReviewSchema = z
+  .object({
+    decision: z.enum(["approved", "rejected", "suspended"]),
+    note: z.string().max(500).nullable(),
+  })
+  .strict();
 
 export async function findAdminUsers(c: Context<AppEnv>) {
   try {
@@ -23,27 +36,92 @@ export async function findAdminUsers(c: Context<AppEnv>) {
   }
 }
 
-export async function createAdminReview(c: Context<AppEnv>) {
+export async function updateAdminUserRole(c: Context<AppEnv>) {
+  const userId = Number(c.req.param("id"));
+  if (!Number.isSafeInteger(userId) || userId < 1) {
+    return c.json({ ok: false, error: "ID pengguna tidak valid." }, 400);
+  }
+
+  const body = await c.req.json().catch(() => null);
+  const parsedBody = adminUserRoleSchema.safeParse(body);
+  if (!parsedBody.success) {
+    return c.json(
+      { ok: false, error: "Role harus berupa user atau admin." },
+      400,
+    );
+  }
+
   try {
-    const { decision, note } = await c.req.json();
+    const currentAdmin = c.get("authUser");
+    const result = await updateAdminUserRoleService(
+      c.get("db"),
+      userId,
+      currentAdmin.id,
+      parsedBody.data.role,
+    );
+    return c.json({ ok: true, data: result });
+  } catch (error) {
+    if (error instanceof AdminUserRoleError) {
+      return c.json(
+        { ok: false, error: error.message },
+        error.status,
+      );
+    }
+
+    console.error("Error updating admin user role:", error);
+    return c.json(
+      { ok: false, error: "Gagal mengubah role pengguna." },
+      500,
+    );
+  }
+}
+
+export async function createAdminReview(c: Context<AppEnv>) {
+  const userId = Number(c.req.param("id"));
+  if (!Number.isSafeInteger(userId) || userId < 1) {
+    return c.json({ ok: false, error: "ID pengguna tidak valid." }, 400);
+  }
+
+  const body = await c.req.json().catch(() => null);
+  const parsedBody = adminReviewSchema.safeParse(body);
+  if (!parsedBody.success) {
+    return c.json(
+      { ok: false, error: "Keputusan atau catatan review tidak valid." },
+      400,
+    );
+  }
+
+  try {
     const db = c.get("db");
     const currentAdmin = c.get("authUser");
-    const reviewerId = currentAdmin?.id;
-
-    const userIdParam = c.req.param("id");
-    const userId = Number(userIdParam);
+    const reviewerId = currentAdmin.id;
 
     const reviewResult = await createAdminReviewService(
       db,
       userId,
-      decision,
+      parsedBody.data.decision,
       reviewerId,
-      note,
+      parsedBody.data.note,
     );
+    if (reviewResult.length === 0) {
+      return c.json({ ok: false, error: "Pengguna tidak ditemukan." }, 404);
+    }
     return c.json({ ok: true, data: reviewResult });
   } catch (error) {
     console.error("Error creating admin review:", error);
-    return c.json({ ok: false, error: "Failed to create admin review" });
+    if (
+      error instanceof Error &&
+      error.message === "Cannot review an admin user."
+    ) {
+      return c.json(
+        { ok: false, error: "Akun administrator tidak dapat direview." },
+        409,
+      );
+    }
+    return c.json(
+      { ok: false, error: "Gagal menyimpan keputusan review." },
+      500,
+    );
   }
 }
 
