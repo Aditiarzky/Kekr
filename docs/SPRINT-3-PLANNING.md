@@ -46,7 +46,7 @@ Jika salah satu dependensi belum siap, Sprint Planning perlu memasukkan penyeles
 | S3-04 | P1 | Sebagai admin, saya dapat membaca dan mengubah pengaturan operasional yang diizinkan. | 5 SP |
 | S3-05 | P1 | Sebagai admin, saya dapat melihat apakah runner online atau offline. | 3 SP |
 | S3-06 | P1 | Sebagai admin, saya dapat menjalankan review user dan mengelola settings melalui UI. | 5 SP |
-| S3-07 | P2 | Sebagai operator, saya dapat membatasi percobaan login dan request API yang rawan disalahgunakan. | 5 SP |
+| S3-07 | P2 | Sebagai operator, saya dapat membatasi percobaan login OAuth untuk mengurangi penyalahgunaan. | 5 SP |
 | S3-08 | P1 | Sebagai tim, kami dapat membuktikan akses dan perubahan admin benar melalui tes/UAT. | 3 SP |
 |  |  | **Total baseline** | **32 SP** |
 
@@ -158,22 +158,33 @@ Estimasi total adalah titik awal diskusi. Jangan menaikkan scope sprint hanya ag
 
 ### S3-07 — Rate limit (5 SP, P2)
 
+**Status implementasi: selesai** sesuai scope yang disetujui.
+
+**Keputusan spike:** gunakan Cloudflare Workers Rate Limiting binding. Untuk `/api/auth/google` dan `/api/auth/google/callback`, batasi masing-masing 10 request per 60 detik per IP. Tidak ada endpoint tambahan yang dibatasi pada scope ini.
+
+Binding memakai jendela approximate dan counter terpisah per lokasi Cloudflare; request dapat melampaui angka konfigurasi karena counter disinkronkan secara eventual. IP yang dipakai bersama (misalnya jaringan kantor atau carrier NAT) juga berbagi budget. Ini kontrol pengurangan penyalahgunaan, bukan batas keamanan global yang ketat. Batas global yang ketat memerlukan Durable Object atau penyimpanan bersama dan belum termasuk scope yang disetujui. `Retry-After: 60` dipakai karena binding tidak menyediakan waktu reset yang tepat.
+
 **Pekerjaan**
 
-- Buat spike singkat untuk memilih mekanisme: Cloudflare rate limiting atau counter berbasis database; pertimbangkan batas paket, konsistensi lintas lokasi, biaya, dan operasional.
-- Terapkan batas minimum untuk login start/callback dan endpoint sensitif yang disepakati.
-- Respons throttling konsisten (`429` dan informasi retry yang sesuai) tanpa mencatat secret/credential ke log.
+- Terapkan binding `OAUTH_RATE_LIMITER` di `apps/app/wrangler.jsonc`; `namespace_id` harus unik di akun Cloudflare yang digunakan.
+- Gunakan `CF-Connecting-IP` sebagai key bersama prefix route terpisah untuk login start dan callback. Jangan memakai email, OAuth code/state, atau token sesi sebagai key.
+- Gagal membaca binding/IP atau gagal memanggil layanan rate limit harus menolak login dengan `503`, bukan melewati limiter.
+- Saat batas tercapai, kembalikan `429` dengan `Retry-After` dan tanpa mencatat IP, secret, atau credential ke log.
 
 **Acceptance criteria**
 
-- Batas dan jendela waktu didokumentasikan serta dapat diuji.
-- Percobaan berulang melampaui batas ditolak; request normal tetap berhasil setelah jendela berakhir.
+- Konfigurasi menetapkan 10 request per 60 detik untuk setiap route OAuth per IP; jendela serta keterbatasan approximate didokumentasikan dan dapat diuji.
+- Binding mengizinkan request normal dan menolak request yang dianggap melewati batas; request dapat diterima kembali setelah jendela berakhir.
 - Kegagalan layanan rate limit tidak mengubah autentikasi menjadi terbuka tanpa batas.
 - Tidak ada email/token OAuth atau token sesi mentah pada log/counter key.
 
-**Catatan scope:** bila penerapan rate limit memerlukan binding/akun/fitur platform tambahan yang belum disetujui, selesaikan spike dan dokumentasikan keputusan; implementasi dipindahkan ke sprint berikutnya daripada membuat kontrol semu.
+**Catatan scope:** endpoint perubahan profil, logout, dan mutasi admin tidak masuk dalam scope limiter ini. Counter Cloudflare tidak konsisten secara global; jangan mengandalkannya untuk kebijakan yang mensyaratkan batas ketat lintas lokasi.
 
 ### S3-08 — Integration test, regression, dan UAT (3 SP)
+
+**Status:** integration test dan regression otomatis selesai; UAT PO manual masih menunggu persetujuan.
+
+Tes di `apps/app/src/worker/routes/admin.integration.test.ts` menjalankan route admin dan status runner dengan database SQLite in-memory. Cakupannya meliputi `401`, `403`, respons admin `200`, validasi payload, perlindungan mutasi dari non-admin, penyimpanan keputusan review, perubahan status runner dari setting, dan pembacaan ulang kuota. Perintah root `pnpm typecheck`, `pnpm test`, dan `pnpm build` lulus.
 
 **Acceptance criteria**
 
@@ -183,6 +194,13 @@ Estimasi total adalah titik awal diskusi. Jangan menaikkan scope sprint hanya ag
 - UAT PO mencakup review akun pending dan perubahan satu setting pada environment development.
 - Tidak ada blocker terbuka yang dapat memberi akses admin ke user non-admin.
 
+**Checklist UAT PO (environment development saja)**
+
+1. Pastikan aplikasi menunjuk ke database development, bukan production.
+2. Gunakan akun pending disposable yang memang boleh diubah; review akun itu dari `/dash/users` dan pastikan status serta catatan review tersimpan. Jangan gunakan akun pengguna nyata karena statusnya tidak dapat dikembalikan ke pending melalui UI.
+3. Catat nilai awal `quota.data_request.monthly` di `/dash/settings`, ubah sementara ke nilai lain yang valid, simpan, muat ulang, lalu pastikan nilai baru terbaca.
+4. Pulihkan nilai setting awal dan minta PO mengonfirmasi hasil UAT.
+
 ## Urutan kerja dan dependensi
 
 ```text
@@ -190,7 +208,7 @@ S3-01 guard admin
   ├─ S3-02 daftar user ─ S3-03 review user ─┐
   ├─ S3-04 settings ────────────────────────┼─ S3-06 UI ─ S3-08 UAT
   └─ S3-05 status runner ───────────────────┘
-S3-07 rate limit: spike dapat berjalan paralel; implementasi bergantung keputusan platform/PO
+S3-07 rate limit: spike, keputusan platform/PO, dan implementasi selesai sesuai scope yang disetujui
 ```
 
 Rekomendasi pembagian dua minggu:

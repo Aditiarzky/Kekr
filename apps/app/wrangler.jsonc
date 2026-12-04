@@ -15,5 +15,15 @@
   },
   "vars": {
     "APP_ENV": "production"
-  }
+  },
+  "ratelimits": [
+    {
+      "name": "OAUTH_RATE_LIMITER",
+      "namespace_id": "3070710",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
+  ]
 }

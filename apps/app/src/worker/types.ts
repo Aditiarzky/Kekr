@@ -8,6 +8,7 @@ export type Bindings = {
   GOOGLE_REDIRECT_URI?: string;
   SESSION_SECRET?: string;
   ADMIN_EMAIL?: string;
+  OAUTH_RATE_LIMITER?: RateLimit;
   ASSETS: Fetcher;
 };
 

@@ -118,6 +118,7 @@ Setelah mendapatkan URL dan token di Turso Web, simpan nilai itu sesuai proses p
 | `apps/app/.dev.vars` | Worker saat development lokal | Database dan OAuth: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET`, `ADMIN_EMAIL` |
 | `apps/app/.env` | Drizzle Kit (generate/migrate) | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` |
 | Cloudflare Worker bindings/secrets | Worker setelah deploy | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET`, `ADMIN_EMAIL` |
+| `apps/app/wrangler.jsonc` | Binding rate limit lokal dan deploy | `OAUTH_RATE_LIMITER` (binding non-secret; tidak ditaruh di `.dev.vars`) |
 | `apps/runner/.env` | Runner lokal (belum berfungsi karena adapter scraper belum ada) | `API_BASE_URL`, `RUNNER_ID`, `RUNNER_TOKEN`, `SCRAPER_MODE`, `JOB_POLL_SECONDS` |
 | `.env.example` | Tidak dipakai otomatis | Template nama variabel tanpa secret nyata |
 
@@ -153,6 +154,8 @@ Isi `TURSO_DATABASE_URL` dan `TURSO_AUTH_TOKEN` di `apps/app/.env` dengan kreden
    ```
 
    Ini file untuk aplikasi/Worker lokal, **bukan** file runner. Tidak perlu tanda kutip. Hapus baris runner dari salinan template bila tidak dipakai.
+
+   Rate limit OAuth tidak memerlukan variabel environment tambahan. Wrangler membaca binding `OAUTH_RATE_LIMITER` dari `apps/app/wrangler.jsonc`.
 
 3. Di PowerShell, tetap dari root repo, mulai aplikasi:
 
@@ -201,6 +204,8 @@ pnpm --filter @umkm-radar/app exec wrangler secret put ADMIN_EMAIL
 ```
 
 Atur `GOOGLE_REDIRECT_URI` sebagai Worker variable melalui Cloudflare/Wrangler. Verifikasi nama Worker `umkm-digital-radar` dan URI pada konfigurasi/akun yang dipilih.
+
+Binding `OAUTH_RATE_LIMITER` juga didefinisikan di `wrangler.jsonc`, bukan sebagai secret. `namespace_id` harus berupa integer yang unik di akun Cloudflare tersebut; ganti nilainya bila sudah dipakai binding lain di akun itu. Batas saat ini adalah 10 request per 60 detik per IP untuk masing-masing endpoint OAuth start dan callback. Counter Cloudflare bersifat approximate per lokasi, bukan batas global yang ketat; pengguna di balik IP bersama berbagi budget.
 
 ### 6.3 Build dan deploy
 

@@ -9,6 +9,7 @@ import {
   updateAdminSettingsService,
   updateAdminUserRoleService,
 } from "../services/admin.service";
+import { updateAdminSettingsSchema } from "../util/setting-config.js";
 
 const adminUserRoleSchema = z
   .object({ role: z.enum(["user", "admin"]) })
@@ -137,10 +138,21 @@ export async function getAdminSettings(c: Context<AppEnv>) {
 }
 
 export async function updateAdminSettings(c: Context<AppEnv>) {
+  const settingsData = await c.req.json().catch(() => undefined);
+  const parsedData = updateAdminSettingsSchema.safeParse(settingsData);
+  if (!parsedData.success) {
+    return c.json(
+      { ok: false, error: "Data pengaturan tidak valid." },
+      400,
+    );
+  }
+
   try {
     const db = c.get("db");
-    const settingsData = await c.req.json();
-    const updatedSettings = await updateAdminSettingsService(db, settingsData);
+    const updatedSettings = await updateAdminSettingsService(
+      db,
+      parsedData.data,
+    );
     return c.json({ ok: true, data: updatedSettings });
   } catch (error) {
     console.error("Error updating admin settings:", error);

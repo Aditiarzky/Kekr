@@ -253,22 +253,17 @@ export async function updateAdminSettingsService(
   db: Database,
   settingsData: adminSettingsBody,
 ) {
-  try {
-    const parsedData = updateAdminSettingsSchema.safeParse(settingsData);
-    if (!parsedData.success) {
-      throw new Error(parsedData.error.message);
-    }
-
-    const settingsToUpdate = Object.entries(parsedData.data).map(
-      ([key, value]) => ({
-        key: key as AdminSettingKey,
-        value: String(value), // Ensure value is a string for the repository
-      }),
-    );
-
-    const result = await updateAdminSettingsRepo(db, settingsToUpdate);
-    return result;
-  } catch (error) {
+  const parsedData = updateAdminSettingsSchema.safeParse(settingsData);
+  if (!parsedData.success) {
     throw new Error("Invalid settings data");
   }
+
+  const settingsToUpdate = Object.entries(parsedData.data).map(
+    ([key, value]) => ({
+      key: key as AdminSettingKey,
+      value: String(value),
+    }),
+  );
+
+  return updateAdminSettingsRepo(db, settingsToUpdate);
 }
