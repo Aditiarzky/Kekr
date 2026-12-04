@@ -3,8 +3,10 @@ import { AdminSettingKey } from "../../../../worker/util/setting-config";
 
 export type AdminSettingsPayload = adminSettingsBody;
 
+export type AdminSettingsKey = AdminSettingKey;
+
 export type AdminSettingItem = {
-  key: AdminSettingKey;
+  key: AdminSettingsKey;
   value: number | string;
   updatedAt?: number;
 };

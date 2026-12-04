@@ -47,3 +47,5 @@ export function classifyWebsite(value: string | null | undefined): WebsiteType {
   }
   return hostname ? 'website' : 'other';
 }
+
+export * from "./setting-definitions.js";

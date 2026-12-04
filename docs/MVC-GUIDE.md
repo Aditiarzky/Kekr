@@ -19,9 +19,13 @@ apps/
 │     │  └─ types.ts             Binding Cloudflare dan tipe context Hono
 │     └─ react-app/              Frontend React SPA
 │        ├─ app/                 Provider dan komposisi aplikasi
+│        ├─ components/          Komponen bersama dan primitives UI
+│        │  └─ ui/               Primitives shadcn yang dipakai ulang
+│        ├─ hooks/               Hook lintas fitur
 │        ├─ features/            Modul berdasarkan domain/fitur
 │        │  ├─ auth/             API, context, hooks, dan tipe autentikasi
 │        │  └─ dashboard/        API, hooks, komponen, dan tipe dashboard
+│        ├─ lib/                 Utilitas dan konfigurasi frontend bersama
 │        ├─ pages/               Komponen tingkat route
 │        ├─ routes/              Pemetaan URL ke halaman
 │        ├─ styles/              Gaya global
@@ -99,7 +103,7 @@ Setiap fitur mengelompokkan komunikasi API, hook, tipe, dan komponen yang hanya 
 - `features/dashboard/components/RunnerStatusPanel.tsx`: panel status runner yang dapat dipasang pada alur permintaan data saat alur tersebut tersedia; saat ini tidak digunakan di halaman ringkasan.
 - `features/dashboard/types/`: tipe respons dashboard.
 
-Feature-first menjaga fungsi terkait tetap berdekatan. Folder global seperti store, context, assets, atau utils tidak dibuat sebelum ada kebutuhan nyata.
+Feature-first menjaga fungsi terkait tetap berdekatan. Folder global seperti store, context, assets, atau utils tidak dibuat sebelum ada kebutuhan nyata. Context yang khusus untuk satu domain tetap berada di `features/<feature>/context/`.
 
 ### `pages/` dan `routes/`
 
@@ -115,6 +119,8 @@ Feature-first menjaga fungsi terkait tetap berdekatan. Folder global seperti sto
 - `styles/globals.css` memuat import Tailwind CSS, token warna dashboard light/dark, dan pemetaan token shadcn ke palet Radar. Gaya komponen lama berada di `@layer components`, sehingga utility class Tailwind dapat mengoverride-nya.
 - `features/dashboard/theme.ts` membaca preferensi tema tersimpan atau preferensi sistem, menerapkan class `dark`, dan menyinkronkan warna browser; `main.tsx` menerapkannya sebelum React dirender.
 - `main.tsx` membuat root React, memasang `StrictMode`, memuat stylesheet global, dan merender `App`.
+
+Untuk standar visual, aturan sharp corners, pembagian komponen, dan checklist implementasi UI, lihat [UI-GUIDE.md](./UI-GUIDE.md).
 
 ## Alur request backend
 
