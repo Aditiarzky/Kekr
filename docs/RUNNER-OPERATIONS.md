@@ -1,8 +1,8 @@
 # Operasional Runner
 
-Dokumen ini menjelaskan registrasi identitas runner, autentikasi ke Worker, dan apa yang bisa dijalankan pada kondisi kode sekarang.
+Dokumen ini menjelaskan registrasi identitas runner, autentikasi ke Worker, menjalankan runner lokal, dan batas implementasinya.
 
-> **Status saat ini:** runner belum bisa dijalankan sebagai worker background. `pnpm runner` memvalidasi konfigurasi lalu berhenti dengan pesan adapter Docker scraper belum dipasang. Belum ada loop heartbeat/polling yang aktif. Namun, endpoint Worker untuk runner sudah tersedia dan autentikasi dapat diuji dengan mengirim heartbeat secara manual dari `api-test/runner.http`.
+> **Status saat ini:** `pnpm runner` sudah menjalankan heartbeat dan polling, memproses satu job scrape pada satu waktu, memperpanjang lease, mengirim hasil dalam batch maksimal 20, lalu melaporkan complete/fail. Adapter Docker untuk `gosom/google-maps-scraper` tersedia di `apps/runner/src/adapters/gosom-docker.ts`. Job `enrich` belum didukung. Belum ada UI/API produk untuk membuat permintaan/job; untuk uji Sprint 4, siapkan job development secara manual.
 
 ## Alur autentikasi
 
@@ -79,12 +79,15 @@ API_BASE_URL=http://localhost:5173
 RUNNER_ID=laptop-utama
 RUNNER_TOKEN=token-mentah-yang-dihasilkan-di-langkah-1
 SCRAPER_MODE=cli
+SCRAPER_DOCKER_IMAGE=gosom/google-maps-scraper:versi-yang-dipakai
+SCRAPER_TIMEOUT_SECONDS=900
 JOB_POLL_SECONDS=12
 ```
 
 `API_BASE_URL` adalah origin Worker saja—tanpa `/api` atau `/api/runner`, karena klien API menambahkan path tersebut. Untuk Worker ter-deploy, gunakan misalnya `https://nama-worker.<akun>.workers.dev`. File `apps/runner/.env` diabaikan Git.
 
 Runner tidak memerlukan `TURSO_DATABASE_URL` atau `TURSO_AUTH_TOKEN`; seluruh akses data dilakukan melalui Worker.
+`SCRAPER_DOCKER_IMAGE` harus cocok dengan tag image yang tersedia di Docker Engine pada mesin yang sama dengan runner. Jika Docker dapat dijalankan dari terminal runner, image tidak perlu berada di folder repository. Adapter menjalankan satu query dengan `-input stdin -results stdout -json`, lalu membaca JSON Lines dari stdout. Kueri dikirim melalui stdin; token runner dan kredensial database tidak diteruskan ke container scraper. Batas default waktu proses adalah 900 detik dan output JSONL 16 MiB; container dihentikan jika timeout, output melampaui batas, atau runner membatalkan job.
 
 ## Uji autentikasi sekarang
 
@@ -119,24 +122,84 @@ Invoke-RestMethod `
 
 Perintah ini memakai variabel sesi dari langkah pembuatan token. Jika terminal sudah ditutup, token tidak dapat dipulihkan dari database; buat token baru dan perbarui `token_hash`.
 
-## Menjalankan runner background
+## Menjalankan runner lokal
 
-**Belum bisa dilakukan dengan kode saat ini.** `pnpm runner` akan keluar dengan error adapter scraper belum tersedia; ia tidak mengirim heartbeat, tidak mengambil job, dan tidak menjalankan Docker. Konfigurasi `.env` dan class `RunnerApi` baru fondasi klien.
+Runner berjalan foreground di terminal. Jalankan Worker dan runner pada dua terminal PowerShell terpisah:
 
-Sebelum runner dapat dijalankan sungguhan, implementasi masih harus menambahkan:
+1. Pastikan `apps/app/.dev.vars` mengarah ke database **development**, Worker dapat dijalankan, dan runner terdaftar dengan token yang sesuai.
+2. Pastikan Docker Desktop berjalan dan dapat dipanggil dari PowerShell. Verifikasi image yang dikonfigurasi sudah tersedia:
 
-- loop heartbeat dan polling antrean dengan `JOB_POLL_SECONDS`;
-- adapter Docker/CLI untuk `gosom/google-maps-scraper`;
-- perpanjangan lease untuk job panjang;
-- pengiriman hasil/enrichment dan pelaporan gagal;
-- penghentian bersih, backoff, timeout, dan logging operasional.
+   ```powershell
+   docker image inspect "gosom/google-maps-scraper:tag-yang-dipilih"
+   ```
 
-Setelah implementasi tersebut tersedia, alur operasionalnya adalah:
+   Gunakan tag yang sama dengan `SCRAPER_DOCKER_IMAGE` di `apps/runner/.env`; hindari tag yang berubah diam-diam seperti `latest` untuk pengujian yang dapat diulang.
+3. Terminal pertama, dari root repo:
 
-1. Pastikan Docker tersedia secara lokal/WSL dan scraper hanya bind ke localhost bila dijalankan sebagai server.
-2. Pastikan worker terdaftar dan token di `.env` cocok dengan hash database.
-3. Jalankan `pnpm runner` dari root repository dan verifikasi heartbeat/job lewat log serta `last_seen_at`.
-4. Untuk host Windows yang menetap, gunakan Task Scheduler/PM2 sesuai prosedur operasi yang nanti ditetapkan.
+   ```powershell
+   pnpm dev
+   ```
+
+4. Terminal kedua, dari root repo:
+
+   ```powershell
+   pnpm runner
+   ```
+
+   Runner segera mengirim heartbeat, lalu melakukan claim setiap `JOB_POLL_SECONDS`. Saat job scrape panjang berjalan, heartbeat tetap aktif dan lease diperpanjang. Jika antrean kosong, proses tetap hidup dan menunggu; ini normal, bukan hang. Hentikan dengan `Ctrl+C`; runner membatalkan scraper dan mencoba melaporkan job agar dapat diulang.
+5. Untuk memastikan runner online, lihat `last_seen_at` pada baris runner di Turso development atau periksa endpoint status runner. Untuk menjalankan scrape, harus ada job `scrape` berstatus `queued` dengan `coverage_id` dan payload JSON seperti:
+
+   ```json
+   {"query":"toko kelontong di Mayong, Jepara","lang":"id","depth":1}
+   ```
+
+   Pembuatan request/job dari UI belum tersedia. Di SQL editor database **development**, pilih `coverage.id` yang memang cocok dengan query:
+
+   ```sql
+   SELECT c.id, cat.slug, district.name AS kecamatan, regency.name AS kabupaten
+   FROM coverage c
+   JOIN categories cat ON cat.id = c.category_id
+   JOIN regions district ON district.code = c.region_code
+   JOIN regions regency ON regency.code = c.regency_code
+   WHERE district.level = 3;
+   ```
+
+   Ganti `<COVERAGE_ID>` pada SQL berikut dengan ID integer yang dipilih, dan sesuaikan teks query agar cocok dengan kecamatan/kabupatennya. Jalankan hanya pada development:
+
+   ```sql
+   UPDATE coverage
+   SET status = 'queued'
+   WHERE id = <COVERAGE_ID>
+     AND NOT EXISTS (
+       SELECT 1 FROM jobs
+       WHERE coverage_id = <COVERAGE_ID>
+         AND type = 'scrape'
+         AND status IN ('queued', 'running')
+     );
+
+   INSERT INTO jobs (type, coverage_id, payload_json, status, priority, max_attempts)
+   SELECT
+     'scrape',
+     c.id,
+     '{"query":"toko kelontong di Mayong, Jepara","lang":"id","depth":1}',
+     'queued',
+     0,
+     3
+   FROM coverage c
+   WHERE c.id = <COVERAGE_ID>
+     AND c.status = 'queued'
+     AND NOT EXISTS (
+       SELECT 1 FROM jobs j
+       WHERE j.coverage_id = c.id
+         AND j.type = 'scrape'
+         AND j.status IN ('queued', 'running')
+     );
+   ```
+
+   Pembuatan job ini aman dijalankan ulang selama job lama masih `queued`/`running`; job sukses atau gagal terminal dapat dibuat ulang. Jangan menguji job dengan database production atau membuat job scrape sebelum menyetujui query/sumber yang dipakai.
+6. Log menunjukkan job yang diambil, selesai, atau gagal. Token dan header autentikasi tidak dicetak. Hasil scrape tidak dikirim bila adapter gagal; kegagalan API/network menggunakan retry tertunda, sedangkan job `enrich` ditandai unsupported/non-retryable.
+
+`SCRAPER_MODE` saat ini harus bernilai `cli`. Mode server belum didukung. Container scraper dijalankan secara lokal oleh Docker CLI, tanpa port publik; timeout default 900 detik dan output dibatasi 16 MiB. Untuk host Windows yang harus selalu hidup, gunakan Task Scheduler setelah alur development berhasil diuji; jangan memasang token pada argumen command line atau log terjadwal.
 
 ## Status online/offline
 

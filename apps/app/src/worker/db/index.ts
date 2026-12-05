@@ -8,3 +8,7 @@ export function createDatabase(url: string, authToken: string) {
 }
 
 export type Database = ReturnType<typeof createDatabase>;
+export type DatabaseSession = Pick<
+  Database,
+  'all' | 'get' | 'insert' | 'run' | 'select' | 'update'
+>;

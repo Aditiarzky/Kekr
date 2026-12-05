@@ -2,7 +2,7 @@
 
 Panduan ini untuk kerangka UMKM Digital Radar di Windows. Aplikasi dan Wrangler bisa dijalankan dari PowerShell; **Turso CLI dijalankan dari WSL**. Perintah PowerShell dijalankan dari root repository `D:\projects\Kekr`, kecuali disebutkan lain.
 
-> **Status implementasi:** panduan ini menyiapkan SPA, API health check, Worker, database, callback OAuth Google, sesi, pembuatan admin awal, profil dasar, logout, dan layar status akun. Panel admin persetujuan, API bisnis pengguna, penyimpanan hasil scraper, dan adapter Docker scraper belum diimplementasikan. Runner saat ini sengaja berhenti dengan pesan bahwa adapter scraper belum tersedia.
+> **Status implementasi:** panduan ini menyiapkan SPA, API health check, Worker, database, callback OAuth Google, sesi, pembuatan admin awal, profil dasar, logout, dan layar status akun. Panel admin persetujuan dan API permintaan data bisnis masih belum tersedia. Adapter Docker scraper dan lifecycle runner lokal sudah tersedia; pembuatan job produk melalui UI/API belum tersedia.
 
 ## 1. Prasyarat
 
@@ -239,9 +239,9 @@ Callback yang gagal mengarahkan ke `/login?error=login_failed`; halaman menampil
 
 Akun baru biasa berstatus `pending`; email yang cocok dengan `ADMIN_EMAIL` (tanpa membedakan kapitalisasi) mendapat role `admin` dan status `approved`. Atur `ADMIN_EMAIL` sebelum login pertama. `GET /api/auth/me` mengembalikan profil/status akun, `PATCH /api/auth/profile` menyimpan tujuan penggunaan yang wajib dan maksimal 1.000 karakter, dan `POST /api/auth/logout` mencabut sesi. Perubahan profil dan logout dilindungi pemeriksaan CSRF berbasis origin; endpoint yang membutuhkan persetujuan harus memakai middleware `requireApprovedAccount`.
 
-## 8. Runner dan Docker (belum siap dijalankan)
+## 8. Runner dan Docker
 
-Panduan registrasi ID/token, autentikasi Worker, uji heartbeat, status online, dan keterbatasan runner saat ini ada di [RUNNER-OPERATIONS.md](./RUNNER-OPERATIONS.md). Intinya, endpoint heartbeat dapat diuji sekarang setelah record runner dibuat di database, tetapi `pnpm runner` belum menjalankan polling atau scraper karena adapter Docker belum diimplementasikan.
+Panduan registrasi ID/token, autentikasi Worker, konfigurasi Docker, menjalankan runner, dan batas implementasi ada di [RUNNER-OPERATIONS.md](./RUNNER-OPERATIONS.md). `pnpm runner` menjalankan heartbeat dan polling antrean; agar scraper benar-benar berjalan, siapkan job scrape uji di database development. Jangan arahkan pengujian ke database production.
 
 ## 9. Migrasi skema dan seed
 

@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
   claimJob: vi.fn(),
   extendJob: vi.fn(),
   completeJob: vi.fn(),
-  failJob: vi.fn()
+  failJob: vi.fn(),
+  ingestScrapeResults: vi.fn()
 }));
 
 vi.mock('../services/runner-auth.service.js', () => ({
@@ -18,7 +19,8 @@ vi.mock('../services/runner.service.js', () => ({
   claimJob: mocks.claimJob,
   extendJob: mocks.extendJob,
   completeJob: mocks.completeJob,
-  failJob: mocks.failJob
+  failJob: mocks.failJob,
+  ingestScrapeResults: mocks.ingestScrapeResults
 }));
 
 import { Hono } from 'hono';
@@ -111,6 +113,7 @@ describe('runner routes', () => {
       id: 12,
       type: 'scrape',
       lease_expires_at: 1_800_000_900,
+      lease_seconds: 900,
       attempts: 1,
       payload: { query: 'toko di Mayong' }
     });
@@ -133,6 +136,7 @@ describe('runner routes', () => {
         id: 12,
         type: 'scrape',
         lease_expires_at: 1_800_000_900,
+        lease_seconds: 900,
         attempts: 1,
         payload: { query: 'toko di Mayong' }
       }
@@ -216,7 +220,6 @@ describe('runner routes', () => {
   });
 
   it.each([
-    ['/api/runner/jobs/12/results', { places: [] }, 'results'],
     ['/api/runner/jobs/12/enrichment', { items: [] }, 'enrichment']
   ])('returns 501 for the unimplemented %s endpoint', async (path, body, kind) => {
     const response = await createTestApp().request(path, {
@@ -227,7 +230,43 @@ describe('runner routes', () => {
 
     expect(response.status).toBe(501);
     expect(await response.json()).toEqual({
-      error: `Penyimpanan ${kind} belum diimplementasikan; lihat docs/runner-api.md.`
+      error: `Penyimpanan ${kind} belum diimplementasikan; lihat docs/RUNNER-OPERATIONS.md.`
     });
+  });
+
+  it('validates and delegates scrape result batches', async () => {
+    mocks.ingestScrapeResults.mockResolvedValue({ received: 1, upserted: 1 });
+    const app = createTestApp();
+    const invalid = await app.request('/api/runner/jobs/12/results', {
+      method: 'POST',
+      headers: runnerHeaders(),
+      body: JSON.stringify({ places: [{ place_id: 'p1', title: 'Toko' }] })
+    });
+    expect(invalid.status).toBe(400);
+
+    const place = {
+      place_id: 'p1',
+      title: 'Toko',
+      review_count: 0,
+      review_rating: null,
+      last_review_at: null,
+      has_thumbnail: false,
+      has_hours: false,
+      has_about: false
+    };
+    const response = await app.request('/api/runner/jobs/12/results', {
+      method: 'POST',
+      headers: runnerHeaders(),
+      body: JSON.stringify({ places: [place] })
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ received: 1, upserted: 1 });
+    expect(mocks.ingestScrapeResults).toHaveBeenCalledWith(
+      expect.anything(),
+      12,
+      runnerId,
+      [expect.objectContaining({ place_id: 'p1' })]
+    );
   });
 });

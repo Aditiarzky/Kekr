@@ -25,15 +25,17 @@ Scrape/API gagal → fail atau lease kedaluwarsa → retry terbatas → failed s
 
 Runner hanya berkomunikasi dengan API Worker. Scraper tidak diekspos ke internet dan runner tidak menerima kredensial database.
 
+> **Update implementasi:** Worker kini menerima batch hasil scrape secara transaksional dan idempotent, memperbarui coverage saat complete/fail, dan runner menjalankan heartbeat, polling, lease extension, batching 20 hasil, retry tertunda, serta shutdown. Adapter Docker CLI dan tes fixture tersedia. Job produksi melalui UI/API, fixture job development yang dapat diulang, validasi end-to-end dengan image/tag yang dipilih, dan UAT PO masih perlu dilakukan; implementasi kode ini belum berarti Sprint Review/UAT selesai.
+
 ## Kondisi awal dan implikasinya
 
 Dokumentasi dan kode saat ini menunjukkan fondasi berikut:
 
-- `apps/app/src/worker/routes/runner.routes.ts` sudah memiliki autentikasi runner dan endpoint heartbeat, claim, extend, complete, fail, serta placeholder `501` untuk results/enrichment.
-- `runner.service.ts` dan `job.repository.ts` sudah memiliki operasi claim atomik, pemeriksaan pemilik job, retry fail, dan fungsi requeue lease kedaluwarsa. Ketepatan transaksi, aturan coverage, backoff, dan pemanggilan Cron tetap perlu diverifikasi dan dilengkapi.
-- `apps/runner/src/api.ts` menyediakan klien HTTP dasar. `apps/runner/src/index.ts` saat ini sengaja berhenti; belum ada lifecycle, polling, heartbeat berkala, eksekusi job, atau penanganan shutdown.
-- `apps/runner/.env.example` sudah menetapkan `SCRAPER_MODE` (`cli`/`server`) dan `JOB_POLL_SECONDS`, tetapi adapter untuk keduanya belum ada.
-- Tabel `places`, `coverage`, `coverage_places`, `jobs`, dan `runners` telah didefinisikan. Penerimaan batch belum memetakan payload scraper ke skema tersebut.
+- `apps/app/src/worker/routes/runner.routes.ts` memiliki autentikasi runner dan endpoint heartbeat, claim, extend, complete, fail, serta results. Endpoint enrichment tetap `501`.
+- `runner.service.ts` dan `job.repository.ts` menangani claim, ownership, retry, lease recovery, ingest transaksi, upsert idempotent, relasi coverage, dan sinkronisasi status coverage.
+- `apps/runner/src/api.ts` dan `apps/runner/src/lifecycle.ts` menjalankan heartbeat/polling, satu job pada satu waktu, lease extension, batching, backoff, pelaporan gagal, serta shutdown melalui sinyal.
+- Adapter Docker CLI di `apps/runner/src/adapters/gosom-docker.ts` menjalankan satu query, membaca JSONL, memvalidasi dan memetakan hasil; tes adapter/lifecycle memakai fixture, bukan sumber data nyata.
+- Pembuatan permintaan data pengguna dan job melalui UI/API termasuk target Sprint 5. Untuk menguji Sprint 4 secara mandiri, siapkan job/coverage development secara manual; tidak ada seed job khusus yang dapat diulang saat ini.
 - Pembuatan permintaan data pengguna dan job melalui UI/API termasuk target Sprint 5. Untuk menguji Sprint 4 secara mandiri, siapkan job/coverage uji melalui fixture atau seed development yang dapat diulang.
 
 Implikasi: fokus Sprint 4 adalah alur scrape end-to-end yang sempit dan dapat didemonstrasikan. Jangan menganggap endpoint job yang sudah ada berarti seluruh lifecycle atau pemrosesan hasil telah selesai.
@@ -43,7 +45,8 @@ Implikasi: fokus Sprint 4 adalah alur scrape end-to-end yang sempit dan dapat di
 Sebelum Sprint Planning selesai, pastikan:
 
 - [ ] PO menyetujui sumber scraper, cara penggunaan, serta batas operasional dan risiko ketentuan layanan yang relevan. Bila belum ada persetujuan, kerjakan kontrak, adapter palsu/fixture, dan integrasi tanpa mengaktifkan scraping sumber nyata.
-- [ ] Tim memilih satu mode adapter untuk sprint ini (`cli` atau `server`), versi/tool yang dipakai, format input/output, timeout, serta cara menghentikan proses anak.
+- [x] PO memilih Docker CLI untuk `gosom/google-maps-scraper`. Sebelum scrape nyata, tetapkan tag image/versi yang digunakan, konfirmasi format JSONL sampel, dan setujui batas operasional serta ketentuan sumber data.
+- [ ] Tim menyepakati timeout operasional, pengelolaan penghentian container, batas output, dan hasil fixture yang aman untuk pengujian.
 - [ ] Ada environment database development dan runner uji yang terdaftar; token mentah hanya tersimpan lokal di `.env` yang diabaikan Git.
 - [ ] Ada satu query/coverage uji dengan instruksi menyiapkan dan membersihkan data yang aman diulang.
 - [ ] Kontrak payload scrape, format timestamp, ukuran batch awal, dan kebijakan data mentah disepakati sebelum implementasi endpoint results.
@@ -213,8 +216,8 @@ Urutan dapat diubah ketika dependensi teknis ditemukan; jangan menganggap pembag
 
 1. **Sumber dan mode scraper:** CLI atau server lokal, versi, lisensi/ketentuan layanan, dan persetujuan PO. Belum ada keputusan ini pada dokumen Sprint 4; jangan mengaktifkan akses sumber nyata tanpa keputusan.
 2. **Payload job:** definisi field yang stabil, validasi versi, dan identifier coverage yang diperlukan untuk menerima hasil.
-3. **Lease:** nilai lease saat claim harus menggunakan `job.lease_seconds` atau konfigurasi yang disepakati; saat ini service runner terlihat memakai konstanta. Tetapkan interval extend dan toleransi jam runner.
-4. **Retry:** definisikan arti `retryable`, batas attempts, backoff sisi runner, state coverage selama retry, dan kebijakan lease expired agar tidak ada dua eksekusi aktif.
+3. **Lease:** claim mengembalikan durasi dari setting `job.lease_seconds`; runner memperpanjang lease setiap sekitar sepertiga durasinya. Tetapkan toleransi jam runner pada UAT.
+4. **Retry:** Worker memakai `max_attempts`; runner memakai backoff eksponensial dengan batas 60 detik untuk kegagalan dan job retryable. Verifikasi state coverage dan lease expired di UAT agar tidak ada dua eksekusi aktif.
 5. **Ingest batch:** ukuran maksimum request dan batch, ukuran total body, definisi `received/inserted/updated`, transaksi, dan kebijakan `raw_json`.
 6. **Penghitungan hasil:** apakah `result_count` menghitung jumlah usaha unik yang tertaut ke coverage atau jumlah baris dari batch; pilih satu definisi.
 7. **Region matching:** normalisasi nama, kandidat ganda, missing borough, serta penggunaan `regency_code` sebagai batas pencarian.

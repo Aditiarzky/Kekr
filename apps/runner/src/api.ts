@@ -1,11 +1,23 @@
 import { config } from './config.js';
+import type { ScrapedPlace } from './adapters/gosom-docker.js';
 
 export interface RunnerJob {
   id: number;
   type: 'scrape' | 'enrich';
   lease_expires_at: number;
+  lease_seconds: number;
   attempts: number;
   payload: unknown;
+}
+
+export class RunnerApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message);
+    this.name = 'RunnerApiError';
+  }
 }
 
 export class RunnerApi {
@@ -19,12 +31,23 @@ export class RunnerApi {
         'X-Runner-Id': config.RUNNER_ID,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(body ?? {})
+      body: JSON.stringify(body ?? {}),
+      signal: AbortSignal.timeout(30_000)
     });
     if (response.status === 204) return null;
     const text = await response.text();
-    if (!response.ok) throw new Error(`Runner API ${response.status}: ${text || response.statusText}`);
-    return text ? JSON.parse(text) as T : null;
+    if (!response.ok) {
+      throw new RunnerApiError(
+        response.status,
+        `Runner API ${response.status}: ${text || response.statusText}`
+      );
+    }
+    if (!text) return null;
+    try {
+      return JSON.parse(text) as T;
+    } catch (error) {
+      throw new Error(`Respons Runner API ${path} bukan JSON yang valid.`, { cause: error });
+    }
   }
 
   heartbeat() {
@@ -34,6 +57,14 @@ export class RunnerApi {
   async claim(): Promise<RunnerJob | null> {
     const result = await this.request<{ job: RunnerJob }>('/jobs/claim');
     return result?.job ?? null;
+  }
+
+  extend(jobId: number, seconds: number) {
+    return this.request<{ lease_expires_at: number }>(`/jobs/${jobId}/extend`, { seconds });
+  }
+
+  results(jobId: number, places: ScrapedPlace[]) {
+    return this.request<{ received: number; upserted: number }>(`/jobs/${jobId}/results`, { places });
   }
 
   complete(jobId: number, resultCount: number) {

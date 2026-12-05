@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import {
   claimJobController,
@@ -11,9 +12,11 @@ import {
   failSchema,
   heartbeatController,
   heartbeatSchema,
+  scrapeResultsController,
   unimplementedJobDataController
 } from '../controllers/runner.controller.js';
 import { authenticateRunner } from '../services/runner-auth.service.js';
+import { scrapeResultsSchema } from '../services/runner-results.schema.js';
 import type { AppEnv } from '../types.js';
 
 export const runnerRoutes = new Hono<AppEnv>();
@@ -39,7 +42,16 @@ runnerRoutes.post('/jobs/:id/fail', zValidator('json', failSchema), (c) => {
   const body = c.req.valid('json');
   return failJobController(c, parseJobId(c.req.param('id')), body.error, body.retryable);
 });
-runnerRoutes.post('/jobs/:id/results', unimplementedJobDataController('results'));
+runnerRoutes.post(
+  '/jobs/:id/results',
+  bodyLimit({ maxSize: 256 * 1024 }),
+  zValidator('json', scrapeResultsSchema),
+  (c) => scrapeResultsController(
+    c,
+    parseJobId(c.req.param('id')),
+    c.req.valid('json'),
+  ),
+);
 runnerRoutes.post('/jobs/:id/enrichment', unimplementedJobDataController('enrichment'));
 
 function parseJobId(value: string): number {

@@ -1,8 +1,17 @@
 import { HTTPException } from 'hono/http-exception';
 import type { Context } from 'hono';
-import { z } from 'zod';
-import { claimJob, completeJob, extendJob, failJob, heartbeat } from '../services/runner.service.js';
+import {
+  claimJob,
+  completeJob,
+  extendJob,
+  failJob,
+  heartbeat,
+  ingestScrapeResults,
+} from '../services/runner.service.js';
+import { scrapeResultsSchema } from '../services/runner-results.schema.js';
 import type { AppEnv } from '../types.js';
+
+import { z } from 'zod';
 
 export const heartbeatSchema = z.object({ version: z.string().max(40).optional() });
 export const extendSchema = z.object({ seconds: z.number().int().min(60).max(3600).default(900) });
@@ -31,10 +40,23 @@ export async function failJobController(c: Context<AppEnv>, id: number, error: s
   return c.json(await failJob(c.get('db'), id, c.get('runnerId'), error, retryable));
 }
 
-export function unimplementedJobDataController(kind: 'results' | 'enrichment') {
+export async function scrapeResultsController(
+  c: Context<AppEnv>,
+  id: number,
+  body: z.infer<typeof scrapeResultsSchema>,
+) {
+  return c.json(await ingestScrapeResults(
+    c.get('db'),
+    id,
+    c.get('runnerId'),
+    body.places,
+  ));
+}
+
+export function unimplementedJobDataController(kind: 'enrichment') {
   return () => {
     throw new HTTPException(501, {
-      message: `Penyimpanan ${kind} belum diimplementasikan; lihat docs/runner-api.md.`
+      message: `Penyimpanan ${kind} belum diimplementasikan; lihat docs/RUNNER-OPERATIONS.md.`
     });
   };
 }
