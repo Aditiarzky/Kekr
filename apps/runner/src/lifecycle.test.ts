@@ -20,6 +20,7 @@ function createPlace(index: number): ScrapedPlace {
     longitude: null,
     phone: null,
     website: null,
+    thumbnail_url: null,
     review_count: 0,
     review_rating: null,
     last_review_at: null,

@@ -89,6 +89,7 @@ describe("GosomDockerAdapter", () => {
         longitude: 110.8,
         phone: "08123456789",
         website: "https://example.test",
+        thumbnail_url: "https://example.test/image.jpg",
         review_count: 7,
         review_rating: 4.5,
         last_review_at: 1_735_789_445,
@@ -113,6 +114,27 @@ describe("GosomDockerAdapter", () => {
         latitude: 91,
       })),
       /latitude.*rentang valid/,
+    );
+  });
+
+  it("only keeps absolute HTTP(S) thumbnail URLs", () => {
+    const place = (thumbnail: unknown) => JSON.stringify({
+      place_id: "ChIJ-example",
+      title: "Warung Contoh",
+      thumbnail,
+    });
+
+    assert.equal(
+      parseGosomJsonLines(place("javascript:alert(1)"))[0].thumbnail_url,
+      null,
+    );
+    assert.equal(
+      parseGosomJsonLines(place({ url: "https://example.test/photo.jpg" }))[0].thumbnail_url,
+      "https://example.test/photo.jpg",
+    );
+    assert.throws(
+      () => parseGosomJsonLines(place("not a url")),
+      /thumbnail.*URL yang valid/,
     );
   });
 

@@ -23,6 +23,7 @@ export interface ScrapedPlace {
   longitude: number | null;
   phone: string | null;
   website: string | null;
+  thumbnail_url: string | null;
   review_count: number;
   review_rating: number | null;
   last_review_at: number | null;
@@ -211,6 +212,7 @@ function mapGosomPlace(value: Record<string, unknown>, line: number): ScrapedPla
     ),
     phone: readOptionalString(value.phone, "phone", line),
     website: readOptionalString(value.web_site ?? value.website, "web_site", line),
+    thumbnail_url: readThumbnailUrl(value.thumbnail, line),
     review_count: reviewCount,
     review_rating: reviewRating === 0 ? null : reviewRating,
     last_review_at: findLatestReviewTimestamp(value.user_reviews, line),
@@ -218,6 +220,29 @@ function mapGosomPlace(value: Record<string, unknown>, line: number): ScrapedPla
     has_hours: hasValue(value.open_hours),
     has_about: hasValue(value.about),
   };
+}
+
+function readThumbnailUrl(value: unknown, line: number): string | null {
+  const candidate = typeof value === "string"
+    ? value
+    : isRecord(value)
+      ? value.url ?? value.src
+      : null;
+  const thumbnail = readOptionalString(candidate, "thumbnail", line);
+  if (!thumbnail) return null;
+
+  let url: URL;
+  try {
+    url = new URL(thumbnail);
+  } catch (error) {
+    throw new Error(`thumbnail pada baris ${line} harus berupa URL yang valid.`, {
+      cause: error,
+    });
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return null;
+  }
+  return url.toString();
 }
 
 function readCategories(value: unknown, line: number): string | null {

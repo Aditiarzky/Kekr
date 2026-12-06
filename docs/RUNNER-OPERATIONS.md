@@ -2,7 +2,18 @@
 
 Dokumen ini menjelaskan registrasi identitas runner, autentikasi ke Worker, menjalankan runner lokal, dan batas implementasinya.
 
-> **Status saat ini:** `pnpm runner` sudah menjalankan heartbeat dan polling, memproses satu job scrape pada satu waktu, memperpanjang lease, mengirim hasil dalam batch maksimal 20, lalu melaporkan complete/fail. Adapter Docker untuk `gosom/google-maps-scraper` tersedia di `apps/runner/src/adapters/gosom-docker.ts`. Job `enrich` belum didukung. Belum ada UI/API produk untuk membuat permintaan/job; untuk uji Sprint 4, siapkan job development secara manual.
+> **Status saat ini:** `pnpm runner` sudah menjalankan heartbeat dan polling, memproses satu job scrape pada satu waktu, memperpanjang lease, mengirim hasil dalam batch maksimal 20, lalu melaporkan complete/fail. Adapter Docker untuk `gosom/google-maps-scraper` tersedia di `apps/runner/src/adapters/gosom-docker.ts`. Jika tersedia, URL thumbnail HTTP(S) disimpan di `places.thumbnail_url`; `raw_json` tetap null dengan sengaja. Database perlu migrasi `0003_panoramic_ezekiel.sql` sebelum Worker memakai perubahan ini. Job `enrich` belum didukung. Belum ada UI/API produk untuk membuat permintaan/job; untuk uji Sprint 4, siapkan job development secara manual.
+
+Sebelum memakai Worker dengan kolom thumbnail baru, terapkan migrasi ke database development yang sama dengan Worker:
+
+- Jika database sudah memakai migration history Drizzle, jalankan `pnpm db:migrate` dari root repository.
+- Jika database lama dibuat dari SQL manual dan belum di-baseline ke Drizzle, jangan menjalankan migrasi awal. Jalankan SQL ini **satu kali** melalui SQL editor Turso untuk development:
+
+  ```sql
+  ALTER TABLE places ADD COLUMN thumbnail_url TEXT;
+  ```
+
+Baris usaha lama tidak memiliki URL thumbnail untuk dipulihkan karena sebelumnya hanya flag `has_thumbnail` yang disimpan dan `raw_json` sengaja tidak disimpan. URL akan mulai tersimpan dari job scrape berikutnya setelah migrasi diterapkan.
 
 ## Alur autentikasi
 

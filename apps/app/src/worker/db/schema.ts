@@ -261,6 +261,7 @@ export const places = sqliteTable(
     phone: text("phone"),
     websiteRaw: text("website_raw"),
     websiteType: text("website_type").notNull().default("none"),
+    thumbnailUrl: text("thumbnail_url"),
     reviewCount: integer("review_count").notNull().default(0),
     reviewRating: real("review_rating"),
     lastReviewAt: integer("last_review_at"),

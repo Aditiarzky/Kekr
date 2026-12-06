@@ -195,10 +195,7 @@ export async function ingestScrapeResults(
     for (const place of submittedPlaces) uniquePlaces.set(place.place_id, place);
 
     for (const place of uniquePlaces.values()) {
-      const normalizedBorough = normalizeName(place.borough);
-      const matchingCodes = normalizedBorough
-        ? districtsByName.get(normalizedBorough) ?? []
-        : [];
+      const matchingCodes = findDistrictCodes(place.borough, districtsByName);
       const regionMatch = matchingCodes.length === 1
         ? "matched"
         : matchingCodes.length > 1
@@ -221,6 +218,7 @@ export async function ingestScrapeResults(
         phone: place.phone ?? null,
         websiteRaw: place.website ?? null,
         websiteType: classifyWebsite(place.website),
+        thumbnailUrl: place.thumbnail_url ?? null,
         reviewCount: place.review_count,
         reviewRating: place.review_rating ?? null,
         lastReviewAt: place.last_review_at ?? null,
@@ -244,6 +242,7 @@ export async function ingestScrapeResults(
           phone: sql`excluded.phone`,
           websiteRaw: sql`excluded.website_raw`,
           websiteType: sql`excluded.website_type`,
+          thumbnailUrl: sql`excluded.thumbnail_url`,
           reviewCount: sql`excluded.review_count`,
           reviewRating: sql`excluded.review_rating`,
           lastReviewAt: sql`excluded.last_review_at`,
@@ -266,6 +265,27 @@ export async function ingestScrapeResults(
       upserted: uniquePlaces.size,
     };
   });
+}
+
+function findDistrictCodes(
+  borough: string | null | undefined,
+  districtsByName: Map<string, string[]>,
+): string[] {
+  const foundCodes = new Set<string>();
+  for (const part of (borough ?? "").split(",")) {
+    const normalizedPart = normalizeName(part);
+    if (!normalizedPart) continue;
+
+    for (const [districtName, codes] of districtsByName) {
+      if (
+        normalizedPart === districtName ||
+        normalizedPart.endsWith(` ${districtName}`)
+      ) {
+        for (const code of codes) foundCodes.add(code);
+      }
+    }
+  }
+  return [...foundCodes];
 }
 
 function currentTime(): number {
