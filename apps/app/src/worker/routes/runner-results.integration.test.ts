@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import { eq } from "drizzle-orm";
@@ -11,6 +12,8 @@ import {
   regions,
   runners,
 } from "../db/schema.js";
+import { requeueExpiredJobs } from "../models/job.repository.js";
+import { claimJob } from "../services/runner.service.js";
 import type { Database } from "../db/index.js";
 import type { AppEnv } from "../types.js";
 import { Hono } from "hono";
@@ -93,6 +96,16 @@ describe("runner scrape results integration", () => {
         last_seen_at INTEGER,
         created_at INTEGER NOT NULL DEFAULT (unixepoch())
       );
+      CREATE TABLE categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        slug TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        query_template TEXT NOT NULL,
+        freshness_group TEXT NOT NULL DEFAULT 'default',
+        is_active INTEGER NOT NULL DEFAULT 1
+      );
+      INSERT INTO categories (id, slug, name, query_template)
+      VALUES (1, 'existing-test-category', 'Existing category', 'test query');
       CREATE TABLE settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL,
@@ -167,6 +180,38 @@ describe("runner scrape results integration", () => {
         place_id INTEGER NOT NULL,
         PRIMARY KEY (coverage_id, place_id)
       );
+      CREATE TABLE user_place_watches (
+        user_id INTEGER NOT NULL,
+        place_id INTEGER NOT NULL,
+        created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+        PRIMARY KEY (user_id, place_id)
+      );
+      CREATE TABLE enrichment (
+        place_id INTEGER PRIMARY KEY,
+        website_status TEXT NOT NULL DEFAULT 'unchecked',
+        instagram_url TEXT,
+        facebook_url TEXT,
+        tiktok_url TEXT,
+        whatsapp TEXT,
+        marketplace_json TEXT,
+        detection_source TEXT,
+        confidence REAL,
+        needs_review INTEGER NOT NULL DEFAULT 0,
+        enriched_at INTEGER
+      );
+      CREATE TABLE scores (
+        place_id INTEGER PRIMARY KEY,
+        score_version INTEGER NOT NULL,
+        computed_at INTEGER NOT NULL,
+        skor_online INTEGER NOT NULL,
+        skor_kontak INTEGER NOT NULL,
+        skor_profil INTEGER NOT NULL,
+        skor_reputasi INTEGER NOT NULL,
+        skor_total INTEGER NOT NULL,
+        tingkatan TEXT NOT NULL,
+        peluang INTEGER NOT NULL,
+        breakdown_json TEXT
+      );
     `);
 
     await db.insert(runners).values({
@@ -184,6 +229,13 @@ describe("runner scrape results integration", () => {
       regionCode: "3201010",
       regencyCode: "3201",
       status: "running",
+    });
+    await db.insert(coverage).values({
+      id: 2,
+      categoryId: 1,
+      regionCode: "3201020",
+      regencyCode: "3201",
+      status: "done",
     });
     await db.insert(jobs).values([
       {
@@ -226,13 +278,30 @@ describe("runner scrape results integration", () => {
     });
     expect(emptyQueue.status).toBe(204);
 
-    await db.insert(jobs).values({
-      id: 4,
+    const seedSql = await readFile(
+      new URL("../../../../../seed/runner-s4-01-fixture.sql", import.meta.url),
+      "utf8",
+    );
+    await client.executeMultiple(seedSql);
+    await client.executeMultiple(seedSql);
+    const seededJobs = await db.select().from(jobs).all();
+    const fixtureJob = seededJobs.find((job) => job.payloadJson.includes(
+      "s4-01-mayong-kelontong",
+    ));
+    expect(seededJobs).toHaveLength(4);
+    if (!fixtureJob) throw new Error("Seed fixture job tidak dibuat.");
+    expect(fixtureJob).toMatchObject({
       type: "scrape",
-      coverageId: 1,
-      payloadJson: JSON.stringify({ query: "toko di Mayong" }),
       status: "queued",
-    }).run();
+      maxAttempts: 1,
+      payloadJson: JSON.stringify({
+        version: 1,
+        query: "toko kelontong di Mayong, Jepara",
+        lang: "id",
+        depth: 1,
+        fixture_id: "s4-01-mayong-kelontong",
+      }),
+    });
 
     const claimedResponse = await app.request("/api/runner/jobs/claim", {
       method: "POST",
@@ -250,19 +319,310 @@ describe("runner scrape results integration", () => {
       };
     };
     expect(responseBody.job).toMatchObject({
-      id: 4,
+      id: fixtureJob.id,
       type: "scrape",
       lease_seconds: 900,
       attempts: 1,
-      payload: { query: "toko di Mayong" },
+      payload: {
+        version: 1,
+        query: "toko kelontong di Mayong, Jepara",
+        lang: "id",
+        depth: 1,
+        fixture_id: "s4-01-mayong-kelontong",
+      },
     });
-    expect(await db.select().from(jobs).where(eq(jobs.id, 4)).get()).toMatchObject({
+    expect(await db.select().from(jobs).where(eq(jobs.id, fixtureJob.id)).get()).toMatchObject({
       status: "running",
       runnerId,
+    });
+
+    const cleanupSql = await readFile(
+      new URL("../../../../../seed/runner-s4-01-cleanup.sql", import.meta.url),
+      "utf8",
+    );
+    await client.executeMultiple(cleanupSql);
+    expect(await db.select().from(jobs).all()).toHaveLength(4);
+
+    await db.update(jobs)
+      .set({ status: "failed" })
+      .where(eq(jobs.id, fixtureJob.id))
+      .run();
+    await client.executeMultiple(cleanupSql);
+    expect(await db.select().from(jobs).all()).toHaveLength(3);
+    expect(await db.select().from(coverage).all()).toHaveLength(2);
+    expect(await db.select().from(schema.categories).all()).toHaveLength(1);
+  });
+
+  it("marks malformed queued payloads failed instead of leaving them running", async () => {
+    await db.insert(jobs).values({
+      id: 4,
+      type: "scrape",
+      payloadJson: "{invalid-json",
+      status: "queued",
+    }).run();
+
+    const response = await app.request("/api/runner/jobs/claim", {
+      method: "POST",
+      headers: requestHeaders(),
+      body: "{}",
+    });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      error: "Payload job tidak valid; job ditandai gagal.",
+    });
+    expect(await db.select().from(jobs).where(eq(jobs.id, 4)).get()).toMatchObject({
+      status: "failed",
+      runnerId: null,
+      error: "Payload job bukan JSON yang valid.",
+    });
+  });
+
+  it("completes scrape jobs with coverage result counts and rejects duplicate completion", async () => {
+    const savedPlaces = await db.insert(places).values([
+      { placeId: "complete-place-1", title: "Usaha satu" },
+      { placeId: "complete-place-2", title: "Usaha dua" },
+    ]).returning({ id: places.id }).all();
+    await db.insert(coveragePlaces).values(
+      savedPlaces.map((place) => ({ coverageId: 1, placeId: place.id })),
+    ).run();
+    await db.update(jobs).set({ leaseExpiresAt: 1_800_000_000 })
+      .where(eq(jobs.id, 1)).run();
+
+    const response = await app.request("/api/runner/jobs/1/complete", {
+      method: "POST",
+      headers: requestHeaders(),
+      body: JSON.stringify({ result_count: 999 }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "done", result_count: 2 });
+    const completedJob = await db.select().from(jobs).where(eq(jobs.id, 1)).get();
+    expect(completedJob).toMatchObject({
+      status: "done",
+      resultCount: 2,
+      runnerId,
+      leaseExpiresAt: null,
+    });
+    expect(completedJob?.finishedAt).toEqual(expect.any(Number));
+    const completedCoverage = await db.select().from(coverage)
+      .where(eq(coverage.id, 1)).get();
+    expect(completedCoverage).toMatchObject({
+      status: "done",
+      resultCount: 2,
+    });
+    expect(completedCoverage?.lastFetchedAt).toEqual(expect.any(Number));
+
+    const duplicate = await app.request("/api/runner/jobs/1/complete", {
+      method: "POST",
+      headers: requestHeaders(),
+      body: JSON.stringify({ result_count: 2 }),
+    });
+    const wrongOwner = await app.request("/api/runner/jobs/2/complete", {
+      method: "POST",
+      headers: requestHeaders(),
+      body: JSON.stringify({ result_count: 0 }),
+    });
+    expect(duplicate.status).toBe(409);
+    expect(wrongOwner.status).toBe(409);
+    expect(await db.select().from(coverage).where(eq(coverage.id, 1)).get())
+      .toMatchObject({ status: "done", resultCount: 2 });
+  });
+
+  it("requeues retryable failures and marks exhausted failures terminal", async () => {
+    const retry = await app.request("/api/runner/jobs/1/fail", {
+      method: "POST",
+      headers: requestHeaders(),
+      body: JSON.stringify({ error: "temporary", retryable: true }),
+    });
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual({ status: "queued" });
+    expect(await db.select().from(jobs).where(eq(jobs.id, 1)).get()).toMatchObject({
+      status: "queued",
+      runnerId: null,
+      leaseExpiresAt: null,
+      finishedAt: null,
+      error: "temporary",
+    });
+    expect(await db.select().from(coverage).where(eq(coverage.id, 1)).get())
+      .toMatchObject({ status: "queued" });
+
+    await db.update(jobs).set({
+      status: "running",
+      attempts: 3,
+      runnerId,
+      leaseExpiresAt: 1_800_000_000,
+    }).where(eq(jobs.id, 1)).run();
+    await db.update(coverage).set({ status: "running" })
+      .where(eq(coverage.id, 1)).run();
+
+    const exhausted = await app.request("/api/runner/jobs/1/fail", {
+      method: "POST",
+      headers: requestHeaders(),
+      body: JSON.stringify({ error: "still failing", retryable: true }),
+    });
+    expect(exhausted.status).toBe(200);
+    expect(await exhausted.json()).toEqual({ status: "failed" });
+    expect(await db.select().from(jobs).where(eq(jobs.id, 1)).get()).toMatchObject({
+      status: "failed",
+      runnerId: null,
+      leaseExpiresAt: null,
+      error: "still failing",
+    });
+    expect((await db.select().from(jobs).where(eq(jobs.id, 1)).get())?.finishedAt)
+      .toEqual(expect.any(Number));
+    expect(await db.select().from(coverage).where(eq(coverage.id, 1)).get())
+      .toMatchObject({ status: "failed" });
+
+    const duplicate = await app.request("/api/runner/jobs/1/fail", {
+      method: "POST",
+      headers: requestHeaders(),
+      body: JSON.stringify({ error: "late failure", retryable: true }),
+    });
+    expect(duplicate.status).toBe(409);
+  });
+
+  it("requeues expired leases until attempts are exhausted and syncs coverage", async () => {
+    await db.insert(jobs).values([
+      {
+        id: 4,
+        type: "scrape",
+        coverageId: 1,
+        status: "running",
+        attempts: 1,
+        maxAttempts: 3,
+        runnerId,
+        leaseExpiresAt: 99,
+      },
+      {
+        id: 5,
+        type: "scrape",
+        coverageId: 2,
+        status: "running",
+        attempts: 3,
+        maxAttempts: 3,
+        runnerId,
+        leaseExpiresAt: 99,
+      },
+    ]).run();
+    await db.update(coverage).set({ status: "running" })
+      .where(eq(coverage.id, 2)).run();
+
+    await requeueExpiredJobs(db, 100);
+
+    expect(await db.select().from(jobs).where(eq(jobs.id, 4)).get()).toMatchObject({
+      status: "queued",
+      runnerId: null,
+      leaseExpiresAt: null,
+      finishedAt: null,
+      error: "Lease job kedaluwarsa",
+    });
+    expect(await db.select().from(jobs).where(eq(jobs.id, 5)).get()).toMatchObject({
+      status: "failed",
+      runnerId: null,
+      leaseExpiresAt: null,
+      error: "Lease job kedaluwarsa",
+      finishedAt: 100,
+    });
+    expect(await db.select().from(coverage).where(eq(coverage.id, 1)).get())
+      .toMatchObject({ status: "queued" });
+    expect(await db.select().from(coverage).where(eq(coverage.id, 2)).get())
+      .toMatchObject({ status: "failed" });
+  });
+
+  it("allows only one concurrent runner to claim a queued job", async () => {
+    await db.insert(jobs).values({
+      id: 4,
+      type: "scrape",
+      coverageId: 1,
+      payloadJson: JSON.stringify({ query: "warung di Mayong" }),
+      status: "queued",
+    }).run();
+
+    const claims = await Promise.all([
+      claimJob(db, "runner-one"),
+      claimJob(db, "runner-two"),
+    ]);
+
+    expect(claims.filter((job) => job !== null)).toHaveLength(1);
+    expect(await db.select().from(jobs).where(eq(jobs.id, 4)).get()).toMatchObject({
+      status: "running",
+      attempts: 1,
+    });
+    expect(["runner-one", "runner-two"]).toContain(
+      (await db.select().from(jobs).where(eq(jobs.id, 4)).get())?.runnerId,
+    );
+  });
+
+  it("marks ambiguous and unmatched districts without guessing", async () => {
+    await db.insert(regions).values({
+      code: "3201030",
+      level: 3,
+      parentCode: "3201",
+      name: "Mayong",
+      nameNorm: "mayong",
+    });
+    const response = await app.request("/api/runner/jobs/1/results", {
+      method: "POST",
+      headers: requestHeaders(),
+      body: JSON.stringify({
+        places: [
+          { ...placeResult, place_id: "place-ambiguous", borough: "Kecamatan Mayong" },
+          { ...placeResult, place_id: "place-unmatched", borough: "Kecamatan Tidak Ada" },
+        ],
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    const savedPlaces = await db.select().from(places).all();
+    expect(savedPlaces.find((place) => place.placeId === "place-ambiguous")).toMatchObject({
+      regionCode: null,
+      regionMatch: "review",
+    });
+    expect(savedPlaces.find((place) => place.placeId === "place-unmatched")).toMatchObject({
+      regionCode: null,
+      regionMatch: "unmatched",
     });
   });
 
   it("upserts places and coverage links idempotently and derives server-owned fields", async () => {
+    const existing = await db.insert(places).values({
+      placeId: placeResult.place_id,
+      title: "Nama sebelum scrape",
+      reviewCount: 1,
+    }).returning({ id: places.id }).get();
+    if (!existing) throw new Error("Fixture place tidak berhasil dibuat.");
+
+    await db.insert(schema.enrichment).values({
+      placeId: existing.id,
+      websiteStatus: "alive",
+      instagramUrl: "https://instagram.com/warung",
+      detectionSource: "manual",
+      confidence: 0.9,
+      enrichedAt: 1_700_000_000,
+    }).run();
+    await db.insert(schema.scores).values({
+      placeId: existing.id,
+      scoreVersion: 1,
+      computedAt: 1_700_000_000,
+      skorOnline: 10,
+      skorKontak: 20,
+      skorProfil: 30,
+      skorReputasi: 40,
+      skorTotal: 60,
+      tingkatan: "berkembang",
+      peluang: 70,
+      breakdownJson: '{"source":"test"}',
+    }).run();
+    await db.insert(schema.userPlaceWatches).values({
+      userId: 7,
+      placeId: existing.id,
+    }).run();
+    await db.insert(coveragePlaces).values({
+      coverageId: 2,
+      placeId: existing.id,
+    }).run();
+
     const body = JSON.stringify({ places: [placeResult, placeResult] });
     const first = await app.request("/api/runner/jobs/1/results", {
       method: "POST",
@@ -294,7 +654,51 @@ describe("runner scrape results integration", () => {
       hasThumbnail: 1,
       hasHours: 1,
     });
-    expect(linkedPlaces).toHaveLength(1);
+    expect(linkedPlaces).toHaveLength(2);
+    expect(linkedPlaces.map((link) => link.coverageId).sort()).toEqual([1, 2]);
+    expect(await db.select().from(schema.enrichment).where(
+      eq(schema.enrichment.placeId, existing.id),
+    ).get()).toMatchObject({
+      websiteStatus: "alive",
+      instagramUrl: "https://instagram.com/warung",
+      detectionSource: "manual",
+      confidence: 0.9,
+      enrichedAt: 1_700_000_000,
+    });
+    expect(await db.select().from(schema.scores).where(
+      eq(schema.scores.placeId, existing.id),
+    ).get()).toMatchObject({
+      scoreVersion: 1,
+      skorTotal: 60,
+      tingkatan: "berkembang",
+      breakdownJson: '{"source":"test"}',
+    });
+    expect(await db.select().from(schema.userPlaceWatches).all()).toEqual([
+      expect.objectContaining({ userId: 7, placeId: existing.id }),
+    ]);
+  });
+
+  it("rejects oversized or invalid batches before writing any place", async () => {
+    const oversized = await app.request("/api/runner/jobs/1/results", {
+      method: "POST",
+      headers: requestHeaders(),
+      body: `${JSON.stringify({ places: [placeResult] })}${" ".repeat(256 * 1024)}`,
+    });
+    const partlyInvalid = await app.request("/api/runner/jobs/1/results", {
+      method: "POST",
+      headers: requestHeaders(),
+      body: JSON.stringify({
+        places: [
+          placeResult,
+          { ...placeResult, place_id: "place-invalid", latitude: 91 },
+        ],
+      }),
+    });
+
+    expect(oversized.status).toBe(413);
+    expect(partlyInvalid.status).toBe(400);
+    expect(await db.select().from(places).all()).toHaveLength(0);
+    expect(await db.select().from(coveragePlaces).all()).toHaveLength(0);
   });
 
   it("rejects jobs not owned by this runner and non-scrape jobs without writes", async () => {

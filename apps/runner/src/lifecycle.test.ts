@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { RunnerJob } from './api.js';
+import { RunnerApi, RunnerApiError, type RunnerJob } from './api.js';
+import { config } from './config.js';
 import type { ScrapedPlace } from './adapters/gosom-docker.js';
 import {
   processClaimedJob,
+  runRunner,
   type RunnerApiClient,
   type ScrapeAdapter,
 } from './lifecycle.js';
@@ -65,6 +67,14 @@ function createJob(overrides: Partial<RunnerJob> = {}): RunnerJob {
     payload: { query: 'warung di Mayong' },
     ...overrides,
   };
+}
+
+async function waitFor(predicate: () => boolean): Promise<void> {
+  const deadline = Date.now() + 1_000;
+  while (!predicate()) {
+    if (Date.now() >= deadline) throw new Error('Timed out waiting for runner lifecycle.');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
 }
 
 describe('runner job lifecycle', () => {
@@ -160,5 +170,167 @@ describe('runner job lifecycle', () => {
 
     assert.deepEqual(outcome, { status: 'failed', error: 'lease lost' });
     assert.deepEqual(failures, [{ jobId: 12, error: 'lease lost', retryable: true }]);
+  });
+
+  it('does not treat an aborted lease extension as a lost lease after scrape completion', async () => {
+    let finishScrape!: () => void;
+    const { api, completed, failures } = createApi({
+      extend: async (_jobId, _seconds, signal) => {
+        finishScrape();
+        return new Promise((_, reject) => {
+          signal?.addEventListener('abort', () => reject(new Error('extension aborted')), {
+            once: true,
+          });
+        });
+      },
+    });
+    const adapter: ScrapeAdapter = {
+      run: async () => {
+        await new Promise<void>((resolve) => {
+          finishScrape = resolve;
+        });
+        return [];
+      },
+    };
+
+    const outcome = await processClaimedJob(
+      createJob({ lease_seconds: 3 }),
+      api,
+      adapter
+    );
+
+    assert.deepEqual(outcome, { status: 'completed', resultCount: 0 });
+    assert.deepEqual(completed, [{ jobId: 12, count: 0 }]);
+    assert.deepEqual(failures, []);
+  });
+
+  it('keeps heartbeating while the queue is idle', async () => {
+    const controller = new AbortController();
+    let claims = 0;
+    let heartbeats = 0;
+    const { api } = createApi({
+      heartbeat: async () => {
+        heartbeats += 1;
+        return null;
+      },
+      claim: async () => {
+        claims += 1;
+        return null;
+      },
+    });
+
+    const runner = runRunner(
+      api,
+      { run: async () => [] },
+      0.005,
+      controller.signal,
+      { heartbeatIntervalMs: 10 }
+    );
+    await waitFor(() => claims >= 3 && heartbeats >= 2);
+    controller.abort();
+    await runner;
+
+    assert.ok(claims >= 3);
+    assert.ok(heartbeats >= 2);
+  });
+
+  it('keeps heartbeating during a scrape and stops the adapter on shutdown', async () => {
+    const controller = new AbortController();
+    let claims = 0;
+    let heartbeats = 0;
+    let scrapeAborted = false;
+    const { api, failures } = createApi({
+      heartbeat: async () => {
+        heartbeats += 1;
+        return null;
+      },
+      claim: async () => {
+        claims += 1;
+        return createJob();
+      },
+    });
+    const adapter: ScrapeAdapter = {
+      run: async (_payload, signal) => new Promise((_, reject) => {
+        const abort = () => {
+          scrapeAborted = true;
+          reject(signal?.reason);
+        };
+        if (signal?.aborted) abort();
+        else signal?.addEventListener('abort', abort, { once: true });
+      }),
+    };
+
+    const runner = runRunner(
+      api,
+      adapter,
+      0.005,
+      controller.signal,
+      { heartbeatIntervalMs: 10 }
+    );
+    await waitFor(() => claims === 1 && heartbeats >= 2);
+    controller.abort(new Error('test shutdown'));
+    await runner;
+
+    assert.equal(claims, 1);
+    assert.equal(scrapeAborted, true);
+    assert.deepEqual(failures, [{
+      jobId: 12,
+      error: 'test shutdown',
+      retryable: true,
+    }]);
+  });
+
+  it('backs off exponentially after claim API errors', async () => {
+    const controller = new AbortController();
+    const claimTimes: number[] = [];
+    const { api } = createApi({
+      claim: async () => {
+        claimTimes.push(Date.now());
+        if (claimTimes.length < 3) throw new Error('temporary API failure');
+        controller.abort();
+        return null;
+      },
+    });
+    const originalConsoleError = console.error;
+    console.error = () => undefined;
+    try {
+      await runRunner(api, { run: async () => [] }, 0.04, controller.signal, {
+        heartbeatIntervalMs: 1_000,
+      });
+    } finally {
+      console.error = originalConsoleError;
+    }
+
+    assert.equal(claimTimes.length, 3);
+    assert.ok(claimTimes[1] - claimTimes[0] >= 30);
+    assert.ok(claimTimes[2] - claimTimes[1] >= 60);
+  });
+
+  it('cancels in-flight API requests and redacts runner credentials from errors', async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = async (_input, init) => new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('request aborted')), {
+          once: true,
+        });
+      });
+      const controller = new AbortController();
+      const pendingClaim = new RunnerApi().claim(controller.signal);
+      controller.abort();
+      await assert.rejects(pendingClaim, /request aborted/);
+
+      globalThis.fetch = async () => new Response(
+        `Authorization: Bearer ${config.RUNNER_TOKEN}; token=${config.RUNNER_TOKEN}`,
+        { status: 401 }
+      );
+      await assert.rejects(new RunnerApi().claim(), (error: unknown) => {
+        assert.ok(error instanceof RunnerApiError);
+        assert.equal(error.message.includes(config.RUNNER_TOKEN), false);
+        assert.match(error.message, /\[REDACTED\]/);
+        return true;
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

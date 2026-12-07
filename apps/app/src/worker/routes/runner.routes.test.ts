@@ -254,6 +254,20 @@ describe('runner routes', () => {
       has_hours: false,
       has_about: false
     };
+    const emptyBatch = await app.request('/api/runner/jobs/12/results', {
+      method: 'POST',
+      headers: runnerHeaders(),
+      body: JSON.stringify({ places: [] })
+    });
+    const oversizedTitle = await app.request('/api/runner/jobs/12/results', {
+      method: 'POST',
+      headers: runnerHeaders(),
+      body: JSON.stringify({ places: [{ ...place, title: 'x'.repeat(301) }] })
+    });
+    expect(emptyBatch.status).toBe(400);
+    expect(oversizedTitle.status).toBe(400);
+    expect(mocks.ingestScrapeResults).not.toHaveBeenCalled();
+
     const response = await app.request('/api/runner/jobs/12/results', {
       method: 'POST',
       headers: runnerHeaders(),
@@ -268,5 +282,26 @@ describe('runner routes', () => {
       runnerId,
       [expect.objectContaining({ place_id: 'p1' })]
     );
+
+    const maximumBatch = Array.from({ length: 20 }, (_, index) => ({
+      ...place,
+      place_id: `p${index + 1}`
+    }));
+    const maximumResponse = await app.request('/api/runner/jobs/12/results', {
+      method: 'POST',
+      headers: runnerHeaders(),
+      body: JSON.stringify({ places: maximumBatch })
+    });
+    expect(maximumResponse.status).toBe(200);
+    expect(mocks.ingestScrapeResults).toHaveBeenCalledTimes(2);
+    expect(mocks.ingestScrapeResults.mock.calls[1][3]).toHaveLength(20);
+
+    const oversizedBatch = await app.request('/api/runner/jobs/12/results', {
+      method: 'POST',
+      headers: runnerHeaders(),
+      body: JSON.stringify({ places: [...maximumBatch, place] })
+    });
+    expect(oversizedBatch.status).toBe(400);
+    expect(mocks.ingestScrapeResults).toHaveBeenCalledTimes(2);
   });
 });

@@ -12,6 +12,14 @@ export interface GosomScrapeInput {
   depth: number;
 }
 
+const SCRAPE_PAYLOAD_KEYS = new Set([
+  "version",
+  "query",
+  "lang",
+  "depth",
+  "fixture_id",
+]);
+
 export interface ScrapedPlace {
   place_id: string;
   cid: string | null;
@@ -115,6 +123,23 @@ export class GosomDockerAdapter {
 export function parseScrapeInput(payload: unknown): GosomScrapeInput {
   if (!isRecord(payload)) {
     throw new Error("Payload scrape harus berupa object.");
+  }
+
+  const unsupportedKey = Object.keys(payload).find((key) => !SCRAPE_PAYLOAD_KEYS.has(key));
+  if (unsupportedKey) {
+    throw new Error(`Field payload scrape tidak didukung: ${unsupportedKey}.`);
+  }
+  if (payload.version !== undefined && payload.version !== 1) {
+    throw new Error(`Versi payload scrape tidak didukung: ${String(payload.version)}.`);
+  }
+  if (
+    payload.fixture_id !== undefined &&
+    (
+      typeof payload.fixture_id !== "string" ||
+      !/^[a-z0-9][a-z0-9._-]{0,79}$/.test(payload.fixture_id)
+    )
+  ) {
+    throw new Error("fixture_id harus berupa identifier lowercase yang valid.");
   }
 
   const query = payload.query;

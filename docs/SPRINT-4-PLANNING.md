@@ -25,7 +25,7 @@ Scrape/API gagal → fail atau lease kedaluwarsa → retry terbatas → failed s
 
 Runner hanya berkomunikasi dengan API Worker. Scraper tidak diekspos ke internet dan runner tidak menerima kredensial database.
 
-> **Update implementasi:** Worker kini menerima batch hasil scrape secara transaksional dan idempotent, memperbarui coverage saat complete/fail, dan runner menjalankan heartbeat, polling, lease extension, batching 20 hasil, retry tertunda, serta shutdown. Adapter Docker CLI dan tes fixture tersedia. Job produksi melalui UI/API, fixture job development yang dapat diulang, validasi end-to-end dengan image/tag yang dipilih, dan UAT PO masih perlu dilakukan; implementasi kode ini belum berarti Sprint Review/UAT selesai.
+> **Update implementasi:** Worker kini menerima batch hasil scrape secara transaksional dan idempotent, memperbarui coverage saat complete/fail, dan runner menjalankan heartbeat, polling, lease extension, batching 20 hasil, retry tertunda, serta shutdown. Adapter Docker CLI dan fixture job S4-01 tersedia. Job produksi melalui UI/API, validasi end-to-end dengan image/tag yang dipilih, dan UAT PO masih perlu dilakukan; implementasi kode ini belum berarti Sprint Review/UAT selesai.
 
 ## Kondisi awal dan implikasinya
 
@@ -35,8 +35,7 @@ Dokumentasi dan kode saat ini menunjukkan fondasi berikut:
 - `runner.service.ts` dan `job.repository.ts` menangani claim, ownership, retry, lease recovery, ingest transaksi, upsert idempotent, relasi coverage, dan sinkronisasi status coverage.
 - `apps/runner/src/api.ts` dan `apps/runner/src/lifecycle.ts` menjalankan heartbeat/polling, satu job pada satu waktu, lease extension, batching, backoff, pelaporan gagal, serta shutdown melalui sinyal.
 - Adapter Docker CLI di `apps/runner/src/adapters/gosom-docker.ts` menjalankan satu query, membaca JSONL, memvalidasi dan memetakan hasil; tes adapter/lifecycle memakai fixture, bukan sumber data nyata.
-- Pembuatan permintaan data pengguna dan job melalui UI/API termasuk target Sprint 5. Untuk menguji Sprint 4 secara mandiri, siapkan job/coverage development secara manual; tidak ada seed job khusus yang dapat diulang saat ini.
-- Pembuatan permintaan data pengguna dan job melalui UI/API termasuk target Sprint 5. Untuk menguji Sprint 4 secara mandiri, siapkan job/coverage uji melalui fixture atau seed development yang dapat diulang.
+- Pembuatan permintaan data pengguna dan job melalui UI/API termasuk target Sprint 5. Untuk uji Sprint 4, tersedia fixture SQL development terisolasi yang membuat kategori internal, coverage, dan job scrape tanpa API produk.
 
 Implikasi: fokus Sprint 4 adalah alur scrape end-to-end yang sempit dan dapat didemonstrasikan. Jangan menganggap endpoint job yang sudah ada berarti seluruh lifecycle atau pemrosesan hasil telah selesai.
 
@@ -67,6 +66,22 @@ Estimasi poin adalah baseline untuk refinement, bukan komitmen kapasitas.
 | S4-07 | P1 | Sebagai operator, saya dapat memeriksa konfigurasi dan memulihkan masalah runner mengikuti panduan. | 2 SP |
 
 Total baseline: **27 SP**. Jika kapasitas tim tidak cukup, pertahankan S4-01 sampai S4-06; S4-07 dapat dipersempit ke pembaruan dokumentasi operasional minimum. Jangan memangkas acceptance criterion keamanan atau idempotensi.
+
+### Progress backlog berdasarkan repo (7 Desember 2026)
+
+Status berikut menilai artefak implementasi dan hasil tes repository. Verifikasi end-to-end dengan Docker dan database development belum dicatat.
+
+| ID | Status saat ini | Yang sudah dikerjakan | Yang belum / perlu diverifikasi |
+|---|---|---|---|
+| S4-01 | 🟡 Implementasi dan tes tersedia; smoke test development menunggu | Payload versi 1 memvalidasi `query`/`lang`/`depth`; field asing dan versi tidak didukung ditolak. Fixture SQL menyiapkan kategori internal, coverage Mayong, dan satu job bertanda `fixture_id`; cleanup hanya menghapus resource fixture yang aman dihapus. Tes integrasi menjalankan seed dua kali dan memeriksa claim/cleanup. | Belum dijalankan pada database dan runner development pengguna. Verifikasi image Docker/tag dan satu eksekusi nyata sebelum menandai S4-01 selesai. |
+| S4-02 | 🟡 Implementasi dan tes repo terverifikasi; UAT menunggu | Endpoint results membatasi body 256 KiB dan batch 20, memvalidasi schema, memeriksa ownership/tipe job, melakukan upsert transaksi/idempotent, klasifikasi website, dan pencocokan kecamatan. Tes route memeriksa batch 20/21; tes integrasi memeriksa replay, body >256 KiB dan batch invalid tanpa penulisan, serta tetap terjaganya enrichment, skor, watch pengguna, dan relasi coverage lama saat upsert. Dua suite terkait lulus. | Belum ada bukti scrape end-to-end dengan image Docker dan database development. Fixture integration memakai proxy transaksi karena SQLite memory libsql membuka koneksi kosong saat transaksi; sehingga tes tidak membuktikan rollback transaksi sesungguhnya. |
+| S4-03 | 🟡 Implementasi dan tes repo terverifikasi; UAT menunggu | Tes integrasi membuktikan complete memakai jumlah relasi coverage unik, lease dilepas, retryable fail mengantrekan ulang, attempts habis menjadi terminal, request duplikat/runner lain ditolak, serta lease expired menyinkronkan status job dan coverage. | Tes memakai proxy transaksi SQLite memory sehingga tidak membuktikan rollback transaksi sesungguhnya. Belum ada uji end-to-end dengan database development. |
+| S4-04 | 🟡 Lifecycle dan tes repo terverifikasi; UAT menunggu | Runner menjaga heartbeat saat antrean idle dan scrape aktif, retry claim memakai exponential backoff, shutdown membatalkan scraper dan request API yang sedang berjalan, dan token runner pada error response disamarkan. Tes runner lulus. | Belum diuji dengan proses Docker sungguhan saat shutdown atau gangguan API/network di development. |
+| S4-05 | 🟡 Adapter dan fixture test tersedia; UAT Docker menunggu | Adapter menjalankan CLI tanpa shell interpolation/port publik, menerima query melalui stdin, memetakan JSONL ke kontrak Worker, memvalidasi payload, dan membatasi timeout/output. Tes fixture menjalankan pemetaan lengkap melalui executor lokal tanpa Docker/sumber eksternal. Default image kini dipin ke `gosom/google-maps-scraper:v1.30.1`. | Belum diuji dengan container image tersebut atau satu job development penuh. Scrape nyata tetap menunggu persetujuan sumber/operasional PO. |
+| S4-06 | 🟡 Tes, typecheck, dan build repo lulus; UAT menunggu | Tes mencakup claim konkuren, idempotensi/duplikat, batas batch/body/string, unmatched/ambiguous region, ownership, complete/fail, retry/max attempts, lease expired, lifecycle heartbeat/backoff/shutdown, dan adapter fixture. Seluruh 40 tes app dan 17 tes runner, workspace typecheck, serta build produksi lulus. | Fixture transaksi SQLite memory tidak membuktikan rollback transaksi sesungguhnya; belum ada E2E dengan Docker dan database development. |
+| S4-07 | 🟡 Dokumentasi repo lengkap; UAT menunggu | `docs/RUNNER-OPERATIONS.md` menjelaskan registrasi/rotasi token, lokasi env, migrasi, fixture dan cleanup, operasi runner, troubleshooting, serta uji aman tanpa sumber eksternal. `docs/runner-api.md` mendokumentasikan endpoint aktif dan belum didukung, schema payload, status error, lease, retry, dan semantik result count. Tag image default `v1.30.1` dicatat. | Instruksi belum diuji oleh developer lain pada database development; UAT Docker/API masih menunggu persetujuan operasional. |
+
+**Ringkasan:** S4-02 sampai S4-06 tercakup pada level kode dan tes repository; build juga lulus. Dokumentasi S4-07 sudah diperbarui, tetapi demo end-to-end/Sprint Review tetap menunggu UAT development. Pekerjaan berikutnya paling berdampak adalah menguji image Docker bertag tetap setelah PO menyetujui sumber/operasional.
 
 ### S4-01 — Job fixture dan payload scrape
 

@@ -1,8 +1,8 @@
 # Operasional Runner
 
-Dokumen ini menjelaskan registrasi identitas runner, autentikasi ke Worker, menjalankan runner lokal, dan batas implementasinya.
+Dokumen ini menjelaskan registrasi identitas runner, autentikasi ke Worker, menjalankan runner lokal, dan batas implementasinya. Detail request/response endpoint tersedia di [runner-api.md](./runner-api.md).
 
-> **Status saat ini:** `pnpm runner` sudah menjalankan heartbeat dan polling, memproses satu job scrape pada satu waktu, memperpanjang lease, mengirim hasil dalam batch maksimal 20, lalu melaporkan complete/fail. Adapter Docker untuk `gosom/google-maps-scraper` tersedia di `apps/runner/src/adapters/gosom-docker.ts`. Jika tersedia, URL thumbnail HTTP(S) disimpan di `places.thumbnail_url`; `raw_json` tetap null dengan sengaja. Database perlu migrasi `0003_panoramic_ezekiel.sql` sebelum Worker memakai perubahan ini. Job `enrich` belum didukung. Belum ada UI/API produk untuk membuat permintaan/job; untuk uji Sprint 4, siapkan job development secara manual.
+> **Status saat ini:** `pnpm runner` sudah menjalankan heartbeat dan polling, memproses satu job scrape pada satu waktu, memperpanjang lease, mengirim hasil dalam batch maksimal 20, lalu melaporkan complete/fail. Adapter Docker untuk `gosom/google-maps-scraper` tersedia di `apps/runner/src/adapters/gosom-docker.ts`; default image dipin ke tag [v1.30.1](https://github.com/gosom/google-maps-scraper/releases/tag/v1.30.1). Jika tersedia, URL thumbnail HTTP(S) disimpan di `places.thumbnail_url`; `raw_json` tetap null dengan sengaja. Database perlu migrasi `0003_panoramic_ezekiel.sql` sebelum Worker memakai perubahan ini. Job `enrich` belum didukung. Belum ada UI/API produk untuk membuat permintaan/job; untuk uji Sprint 4, siapkan job development secara manual.
 
 Sebelum memakai Worker dengan kolom thumbnail baru, terapkan migrasi ke database development yang sama dengan Worker:
 
@@ -90,7 +90,7 @@ API_BASE_URL=http://localhost:5173
 RUNNER_ID=laptop-utama
 RUNNER_TOKEN=token-mentah-yang-dihasilkan-di-langkah-1
 SCRAPER_MODE=cli
-SCRAPER_DOCKER_IMAGE=gosom/google-maps-scraper:versi-yang-dipakai
+SCRAPER_DOCKER_IMAGE=gosom/google-maps-scraper:v1.30.1
 SCRAPER_TIMEOUT_SECONDS=900
 JOB_POLL_SECONDS=12
 ```
@@ -141,10 +141,10 @@ Runner berjalan foreground di terminal. Jalankan Worker dan runner pada dua term
 2. Pastikan Docker Desktop berjalan dan dapat dipanggil dari PowerShell. Verifikasi image yang dikonfigurasi sudah tersedia:
 
    ```powershell
-   docker image inspect "gosom/google-maps-scraper:tag-yang-dipilih"
+   docker image inspect "gosom/google-maps-scraper:v1.30.1"
    ```
 
-   Gunakan tag yang sama dengan `SCRAPER_DOCKER_IMAGE` di `apps/runner/.env`; hindari tag yang berubah diam-diam seperti `latest` untuk pengujian yang dapat diulang.
+   Default `apps/runner/.env.example` adalah `gosom/google-maps-scraper:v1.30.1`. Nilai eksplisit di `apps/runner/.env` mengesampingkan default, jadi pastikan file tersebut memakai tag yang sama jika ingin hasil uji berulang. Hindari tag yang berubah diam-diam seperti `latest`; jika memilih versi lain, pastikan flag CLI dan format output JSONL kompatibel.
 3. Terminal pertama, dari root repo:
 
    ```powershell
@@ -157,60 +157,38 @@ Runner berjalan foreground di terminal. Jalankan Worker dan runner pada dua term
    pnpm runner
    ```
 
-   Runner segera mengirim heartbeat, lalu melakukan claim setiap `JOB_POLL_SECONDS`. Saat job scrape panjang berjalan, heartbeat tetap aktif dan lease diperpanjang. Jika antrean kosong, proses tetap hidup dan menunggu; ini normal, bukan hang. Hentikan dengan `Ctrl+C`; runner membatalkan scraper dan mencoba melaporkan job agar dapat diulang.
-5. Untuk memastikan runner online, lihat `last_seen_at` pada baris runner di Turso development atau periksa endpoint status runner. Untuk menjalankan scrape, harus ada job `scrape` berstatus `queued` dengan `coverage_id` dan payload JSON seperti:
+   Runner segera mengirim heartbeat, lalu melakukan claim setiap `JOB_POLL_SECONDS`. Saat job scrape panjang berjalan, heartbeat tetap aktif dan lease diperpanjang. Jika antrean kosong, proses tetap hidup dan menunggu; ini normal, bukan hang. Hentikan dengan `Ctrl+C`; runner membatalkan scraper dan request heartbeat/claim/lease/results/complete yang sedang berlangsung, lalu mencoba melaporkan kegagalan job. Jika Worker dapat dihubungi, job dapat dicoba lagi; jika tidak, lease akan kedaluwarsa dan dipulihkan oleh Worker.
+5. Untuk memastikan runner online, lihat `last_seen_at` pada baris runner di Turso development atau periksa endpoint status runner. Untuk menguji job scrape, gunakan fixture khusus Sprint 4 yang menargetkan toko kelontong di Mayong, Jepara. Jalankan isi [`seed/runner-s4-01-fixture.sql`](../seed/runner-s4-01-fixture.sql) pada SQL editor database **development** yang sama dengan Worker. Fixture membuat kategori internal nonaktif, coverage Mayong, dan satu job dengan payload berversi:
 
    ```json
-   {"query":"toko kelontong di Mayong, Jepara","lang":"id","depth":1}
+   {
+     "version": 1,
+     "query": "toko kelontong di Mayong, Jepara",
+     "lang": "id",
+     "depth": 1,
+     "fixture_id": "s4-01-mayong-kelontong"
+   }
    ```
 
-   Pembuatan request/job dari UI belum tersedia. Di SQL editor database **development**, pilih `coverage.id` yang memang cocok dengan query:
+   Script aman dijalankan ulang dan tidak membuat job fixture duplikat. `max_attempts` disetel ke `1`, prioritas job dinaikkan agar mudah diuji, dan kategori fixture nonaktif agar tidak muncul sebagai kategori permintaan biasa. Jika script menghasilkan nol baris pada SELECT terakhir, cek apakah tabel wilayah sudah di-seed dan berisi Mayong di Kabupaten Jepara.
 
-   ```sql
-   SELECT c.id, cat.slug, district.name AS kecamatan, regency.name AS kabupaten
-   FROM coverage c
-   JOIN categories cat ON cat.id = c.category_id
-   JOIN regions district ON district.code = c.region_code
-   JOIN regions regency ON regency.code = c.regency_code
-   WHERE district.level = 3;
-   ```
+   Runner hanya mengambil job dengan status `queued`; setelah job `done` atau `failed`, jalankan isi [`seed/runner-s4-01-cleanup.sql`](../seed/runner-s4-01-cleanup.sql) lalu jalankan fixture lagi bila ingin menguji ulang. Cleanup membatalkan job fixture queued dan menghapus kategori/coverage khusus setelah tidak ada job yang merujuknya. Jika fixture masih `running`, cleanup sengaja membiarkannya utuh; tunggu hingga job terminal, lalu jalankan cleanup lagi. Baris usaha hasil scrape tidak dihapus karena `places` dideduplikasi dan dapat dipakai coverage lain.
 
-   Ganti `<COVERAGE_ID>` pada SQL berikut dengan ID integer yang dipilih, dan sesuaikan teks query agar cocok dengan kecamatan/kabupatennya. Jalankan hanya pada development:
-
-   ```sql
-   UPDATE coverage
-   SET status = 'queued'
-   WHERE id = <COVERAGE_ID>
-     AND NOT EXISTS (
-       SELECT 1 FROM jobs
-       WHERE coverage_id = <COVERAGE_ID>
-         AND type = 'scrape'
-         AND status IN ('queued', 'running')
-     );
-
-   INSERT INTO jobs (type, coverage_id, payload_json, status, priority, max_attempts)
-   SELECT
-     'scrape',
-     c.id,
-     '{"query":"toko kelontong di Mayong, Jepara","lang":"id","depth":1}',
-     'queued',
-     0,
-     3
-   FROM coverage c
-   WHERE c.id = <COVERAGE_ID>
-     AND c.status = 'queued'
-     AND NOT EXISTS (
-       SELECT 1 FROM jobs j
-       WHERE j.coverage_id = c.id
-         AND j.type = 'scrape'
-         AND j.status IN ('queued', 'running')
-     );
-   ```
-
-   Pembuatan job ini aman dijalankan ulang selama job lama masih `queued`/`running`; job sukses atau gagal terminal dapat dibuat ulang. Jangan menguji job dengan database production atau membuat job scrape sebelum menyetujui query/sumber yang dipakai.
-6. Log menunjukkan job yang diambil, selesai, atau gagal. Token dan header autentikasi tidak dicetak. Hasil scrape tidak dikirim bila adapter gagal; kegagalan API/network menggunakan retry tertunda, sedangkan job `enrich` ditandai unsupported/non-retryable.
+   Jangan jalankan fixture ini pada database production. Query tersebut akan memanggil scraper terhadap Google Maps saat runner mengambil job.
+6. Log menunjukkan job yang diambil, selesai, atau gagal. Token dan header autentikasi tidak dicetak; token juga disamarkan jika tercermin dalam body error dari Worker. Hasil scrape tidak dikirim bila adapter gagal; kegagalan API/network menggunakan exponential backoff terbatas, sedangkan job `enrich` ditandai unsupported/non-retryable.
 
 `SCRAPER_MODE` saat ini harus bernilai `cli`. Mode server belum didukung. Container scraper dijalankan secara lokal oleh Docker CLI, tanpa port publik; timeout default 900 detik dan output dibatasi 16 MiB. Untuk host Windows yang harus selalu hidup, gunakan Task Scheduler setelah alur development berhasil diuji; jangan memasang token pada argumen command line atau log terjadwal.
+
+### Verifikasi tanpa menjalankan scraper atau mengakses sumber eksternal
+
+Untuk memverifikasi pemetaan adapter dan kontrak Worker tanpa Docker maupun query Google Maps, jalankan dari root repository:
+
+```powershell
+pnpm --filter @umkm-radar/runner test
+pnpm --filter @umkm-radar/app test -- src/worker/routes/runner-results.integration.test.ts src/worker/routes/runner.routes.test.ts
+```
+
+Tes adapter menggunakan executor dan JSONL fixture lokal; tes Worker memakai database in-memory. Ini adalah verifikasi kontrak tanpa jaringan sumber eksternal, bukan UAT terhadap Docker/Worker development. Fixture SQL Sprint 4 akan memicu query scraper nyata ketika `pnpm runner` mengambil job, jadi jangan jalankan fixture itu sebelum mendapat persetujuan untuk sumber dan operasional.
 
 ## Status online/offline
 

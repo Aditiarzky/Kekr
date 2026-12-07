@@ -23,7 +23,11 @@ export class RunnerApiError extends Error {
 export class RunnerApi {
   private readonly baseUrl = config.API_BASE_URL.replace(/\/+$/, '');
 
-  private async request<T>(path: string, body?: unknown): Promise<T | null> {
+  private async request<T>(
+    path: string,
+    body?: unknown,
+    signal?: AbortSignal
+  ): Promise<T | null> {
     const response = await fetch(`${this.baseUrl}/api/runner${path}`, {
       method: 'POST',
       headers: {
@@ -32,14 +36,16 @@ export class RunnerApi {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(body ?? {}),
-      signal: AbortSignal.timeout(30_000)
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(30_000)])
+        : AbortSignal.timeout(30_000)
     });
     if (response.status === 204) return null;
     const text = await response.text();
     if (!response.ok) {
       throw new RunnerApiError(
         response.status,
-        `Runner API ${response.status}: ${text || response.statusText}`
+        `Runner API ${response.status}: ${redactCredentials(text) || response.statusText}`
       );
     }
     if (!text) return null;
@@ -50,28 +56,42 @@ export class RunnerApi {
     }
   }
 
-  heartbeat() {
-    return this.request<{ server_time: number }>('/heartbeat', { version: '0.1.0' });
+  heartbeat(signal?: AbortSignal) {
+    return this.request<{ server_time: number }>('/heartbeat', { version: '0.1.0' }, signal);
   }
 
-  async claim(): Promise<RunnerJob | null> {
-    const result = await this.request<{ job: RunnerJob }>('/jobs/claim');
+  async claim(signal?: AbortSignal): Promise<RunnerJob | null> {
+    const result = await this.request<{ job: RunnerJob }>('/jobs/claim', {}, signal);
     return result?.job ?? null;
   }
 
-  extend(jobId: number, seconds: number) {
-    return this.request<{ lease_expires_at: number }>(`/jobs/${jobId}/extend`, { seconds });
+  extend(jobId: number, seconds: number, signal?: AbortSignal) {
+    return this.request<{ lease_expires_at: number }>(`/jobs/${jobId}/extend`, { seconds }, signal);
   }
 
-  results(jobId: number, places: ScrapedPlace[]) {
-    return this.request<{ received: number; upserted: number }>(`/jobs/${jobId}/results`, { places });
+  results(jobId: number, places: ScrapedPlace[], signal?: AbortSignal) {
+    return this.request<{ received: number; upserted: number }>(
+      `/jobs/${jobId}/results`,
+      { places },
+      signal
+    );
   }
 
-  complete(jobId: number, resultCount: number) {
-    return this.request<{ status: string }>(`/jobs/${jobId}/complete`, { result_count: resultCount });
+  complete(jobId: number, resultCount: number, signal?: AbortSignal) {
+    return this.request<{ status: string }>(
+      `/jobs/${jobId}/complete`,
+      { result_count: resultCount },
+      signal
+    );
   }
 
-  fail(jobId: number, error: string, retryable: boolean) {
-    return this.request<{ status: string }>(`/jobs/${jobId}/fail`, { error, retryable });
+  fail(jobId: number, error: string, retryable: boolean, signal?: AbortSignal) {
+    return this.request<{ status: string }>(`/jobs/${jobId}/fail`, { error, retryable }, signal);
   }
+}
+
+function redactCredentials(text: string): string {
+  return text
+    .replaceAll(config.RUNNER_TOKEN, '[REDACTED]')
+    .replace(/Bearer\s+[^\s"'\\]+/gi, 'Bearer [REDACTED]');
 }

@@ -7,12 +7,12 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
 const MAX_RETRY_DELAY_MS = 60_000;
 
 export interface RunnerApiClient {
-  heartbeat(): Promise<unknown>;
-  claim(): Promise<RunnerJob | null>;
-  extend(jobId: number, seconds: number): Promise<unknown>;
-  results(jobId: number, places: ScrapedPlace[]): Promise<unknown>;
-  complete(jobId: number, resultCount: number): Promise<unknown>;
-  fail(jobId: number, error: string, retryable: boolean): Promise<unknown>;
+  heartbeat(signal?: AbortSignal): Promise<unknown>;
+  claim(signal?: AbortSignal): Promise<RunnerJob | null>;
+  extend(jobId: number, seconds: number, signal?: AbortSignal): Promise<unknown>;
+  results(jobId: number, places: ScrapedPlace[], signal?: AbortSignal): Promise<unknown>;
+  complete(jobId: number, resultCount: number, signal?: AbortSignal): Promise<unknown>;
+  fail(jobId: number, error: string, retryable: boolean, signal?: AbortSignal): Promise<unknown>;
 }
 
 export interface ScrapeAdapter {
@@ -22,6 +22,10 @@ export interface ScrapeAdapter {
 export type JobOutcome =
   | { status: 'completed'; resultCount: number }
   | { status: 'failed'; error: string };
+
+export interface RunnerLifecycleOptions {
+  heartbeatIntervalMs?: number;
+}
 
 export async function processClaimedJob(
   job: RunnerJob,
@@ -71,9 +75,13 @@ export async function processClaimedJob(
     if (leaseError !== undefined) throw leaseError;
 
     for (let index = 0; index < places.length; index += MAX_RESULTS_PER_BATCH) {
-      await api.results(job.id, places.slice(index, index + MAX_RESULTS_PER_BATCH));
+      await api.results(
+        job.id,
+        places.slice(index, index + MAX_RESULTS_PER_BATCH),
+        jobController.signal
+      );
     }
-    await api.complete(job.id, places.length);
+    await api.complete(job.id, places.length, jobController.signal);
     return { status: 'completed', resultCount: places.length };
   } catch (error) {
     leaseController.abort();
@@ -96,15 +104,21 @@ export async function runRunner(
   api: RunnerApiClient,
   adapter: ScrapeAdapter,
   pollSeconds: number,
-  signal: AbortSignal
+  signal: AbortSignal,
+  options: RunnerLifecycleOptions = {}
 ): Promise<void> {
-  const heartbeatTask = heartbeatLoop(api, signal);
+  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS;
+  if (!Number.isSafeInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 1) {
+    throw new Error('heartbeatIntervalMs harus berupa bilangan bulat positif.');
+  }
+
+  const heartbeatTask = heartbeatLoop(api, signal, heartbeatIntervalMs);
   const baseRetryDelayMs = Math.min(pollSeconds * 1000, MAX_RETRY_DELAY_MS);
   let retryDelayMs = baseRetryDelayMs;
 
   while (!signal.aborted) {
     try {
-      const job = await api.claim();
+      const job = await api.claim(signal);
       if (job) {
         console.info(`[runner] Job ${job.id} (${job.type}) diambil.`);
         const outcome = await processClaimedJob(job, api, adapter, signal);
@@ -132,14 +146,18 @@ export async function runRunner(
   await heartbeatTask;
 }
 
-async function heartbeatLoop(api: RunnerApiClient, signal: AbortSignal): Promise<void> {
+async function heartbeatLoop(
+  api: RunnerApiClient,
+  signal: AbortSignal,
+  intervalMs: number
+): Promise<void> {
   while (!signal.aborted) {
     try {
-      await api.heartbeat();
+      await api.heartbeat(signal);
     } catch (error) {
       if (!signal.aborted) console.error('[runner] Heartbeat gagal:', error);
     }
-    await delay(HEARTBEAT_INTERVAL_MS, signal);
+    await delay(intervalMs, signal);
   }
 }
 
@@ -154,8 +172,9 @@ async function keepLeaseAlive(
     await delay(intervalMs, signal);
     if (signal.aborted) return;
     try {
-      await api.extend(job.id, job.lease_seconds);
+      await api.extend(job.id, job.lease_seconds, signal);
     } catch (error) {
+      if (signal.aborted) return;
       onFailure(error);
       return;
     }
