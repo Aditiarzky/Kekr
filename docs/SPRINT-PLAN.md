@@ -87,6 +87,8 @@
 
 ## Sprint 5 — Permintaan data dan dasbor MVP
 
+Detail backlog, kontrak API, kuota, dan alur UAT ada di [SPRINT-5-PLANNING.md](./SPRINT-5-PLANNING.md).
+
 **Sprint Goal:** pengguna approved dapat memilih wilayah/kategori, meminta data dengan aturan kuota, dan melihat hasil scrape.
 
 **Backlog utama**

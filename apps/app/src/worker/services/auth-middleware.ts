@@ -5,7 +5,7 @@ import type { AppEnv } from "../types.js";
 
 export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
   const token = getCookie(c, SESSION_COOKIE_NAME);
-  if (!token) return c.json({ error: "Sesi diperlukan." }, 401);
+  if (!token) return c.json({ ok: false, error: "Sesi diperlukan." }, 401);
 
   const session = await findActiveSession(c.get("db"), token);
   if (!session) {
@@ -15,7 +15,10 @@ export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
       secure: true,
       sameSite: "Lax",
     });
-    return c.json({ error: "Sesi tidak valid atau sudah kedaluwarsa." }, 401);
+    return c.json(
+      { ok: false, error: "Sesi tidak valid atau sudah kedaluwarsa." },
+      401,
+    );
   }
 
   c.set("authUser", {
@@ -36,7 +39,7 @@ export const requireApprovedAccount: MiddlewareHandler<AppEnv> = async (
 ) => {
   if (c.get("authUser").status !== "approved") {
     return c.json(
-      { error: "Akun belum disetujui untuk mengakses fitur ini." },
+      { ok: false, error: "Akun belum disetujui untuk mengakses fitur ini." },
       403,
     );
   }
@@ -45,7 +48,7 @@ export const requireApprovedAccount: MiddlewareHandler<AppEnv> = async (
 
 export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.get("authUser").role !== "admin") {
-    return c.json({ error: "Akses terbatas untuk admin." }, 403);
+    return c.json({ ok: false, error: "Akses terbatas untuk admin." }, 403);
   }
   await next();
 };

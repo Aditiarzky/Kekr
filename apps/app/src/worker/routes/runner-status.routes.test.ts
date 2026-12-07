@@ -55,7 +55,10 @@ describe("runner status routes", () => {
     );
 
     expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: "Sesi diperlukan." });
+    expect(await response.json()).toEqual({
+      ok: false,
+      error: "Sesi diperlukan.",
+    });
     expect(mocks.getRunnerStatus).not.toHaveBeenCalled();
   });
 
@@ -77,6 +80,7 @@ describe("runner status routes", () => {
 
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
+      ok: false,
       error: "Akun belum disetujui untuk mengakses fitur ini.",
     });
     expect(mocks.getRunnerStatus).not.toHaveBeenCalled();
