@@ -1,0 +1,43 @@
+@baseUrl = http://localhost:5173
+@sessionToken = replace-with-approved-user-session-token
+
+### GET /api/regions (tanpa parent - ambil provinsi)
+GET {{baseUrl}}/api/regions
+Accept: application/json
+# @no-cookie-jar
+
+### GET /api/regions?parent=32 (kabupaten/kota Jawa Tengah)
+GET {{baseUrl}}/api/regions?parent=32
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
+### GET /api/regions?parent=3201 (kecamatan Kabupaten Jepara)
+GET {{baseUrl}}/api/regions?parent=3201
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
+### GET /api/categories (hanya kategori aktif)
+GET {{baseUrl}}/api/categories
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
+### GET /api/coverage?category_id=1&region_code=3201010 (coverage status - level 3 kecamatan)
+GET {{baseUrl}}/api/coverage?category_id=1&region_code=3201010
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
+### GET /api/coverage?category_id=2&region_code=3201010 (coverage status - level 3 lain)
+GET {{baseUrl}}/api/coverage?category_id=2&region_code=3201010
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
+### GET /api/coverage?category_id=1&region_code=3201 (coverage status - level 2 kabupaten)
+GET {{baseUrl}}/api/coverage?category_id=1&region_code=3201
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar

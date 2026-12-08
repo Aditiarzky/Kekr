@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { Database } from "../db/index.js";
 import { categories, coverage, jobs, regions, settings } from "../db/schema.js";
 
@@ -21,6 +21,40 @@ export function findRegionsByLevel(db: Database, level: number) {
     kind: regions.kind,
   }).from(regions)
     .where(eq(regions.level, level))
+    .orderBy(asc(regions.name), asc(regions.code))
+    .all();
+}
+
+export function searchRegionsByName(db: Database, name: string, level?: number) {
+  // Gunakan nameNorm untuk case-insensitive prefix search
+  const whereClause = level
+    ? and(eq(regions.level, level), sql`${regions.nameNorm} LIKE ${name + '%'}`)
+    : sql`${regions.nameNorm} LIKE ${name + '%'}`;
+
+  return db.select({
+    code: regions.code,
+    name: regions.name,
+    level: regions.level,
+    parent_code: regions.parentCode,
+    kind: regions.kind,
+  }).from(regions)
+    .where(whereClause)
+    .orderBy(asc(regions.name), asc(regions.code))
+    .all();
+}
+
+export function searchRegionsByParentAndName(db: Database, parentCode: string, name: string) {
+  return db.select({
+    code: regions.code,
+    name: regions.name,
+    level: regions.level,
+    parent_code: regions.parentCode,
+    kind: regions.kind,
+  }).from(regions)
+    .where(and(
+      eq(regions.parentCode, parentCode),
+      sql`${regions.nameNorm} LIKE ${name + '%'}`,
+    ))
     .orderBy(asc(regions.name), asc(regions.code))
     .all();
 }
@@ -48,6 +82,37 @@ export function findActiveCategories(db: Database) {
     .where(eq(categories.isActive, 1))
     .orderBy(asc(categories.name), asc(categories.id))
     .all();
+}
+
+export function searchActiveCategories(db: Database, namePrefix?: string) {
+  const normalized = namePrefix?.trim().toLowerCase();
+  const whereClause = normalized
+    ? and(
+      eq(categories.isActive, 1),
+      sql`(${categories.slug} LIKE ${normalized + '%'} OR ${categories.name} LIKE ${normalized + '%'})`,
+    )
+    : eq(categories.isActive, 1);
+
+  return db.select({
+    id: categories.id,
+    slug: categories.slug,
+    name: categories.name,
+    freshness_group: categories.freshnessGroup,
+  }).from(categories)
+    .where(whereClause)
+    .orderBy(asc(categories.name), asc(categories.id))
+    .all();
+}
+
+export function searchCategoriesBySlug(db: Database, slug: string) {
+  return db.select({
+    id: categories.id,
+    slug: categories.slug,
+    name: categories.name,
+    freshness_group: categories.freshnessGroup,
+  }).from(categories)
+    .where(and(eq(categories.slug, slug), eq(categories.isActive, 1)))
+    .get();
 }
 
 export function findActiveCategoryById(db: Database, id: number) {

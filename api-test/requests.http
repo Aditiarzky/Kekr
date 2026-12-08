@@ -1,0 +1,119 @@
+@baseUrl = http://localhost:5173
+@sessionToken = replace-with-approved-user-session-token
+@categoryId = 1
+@regionCode = 3201010
+@regencyCode = 3201
+
+### Request data level 3 (kecamatan) - uji idempotensi: jalankan dua kali
+# @no-cookie-jar
+POST {{baseUrl}}/api/requests
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+
+{
+  "category_id": {{categoryId}},
+  "region_code": "{{regionCode}}"
+}
+
+### Request data level 2 (kabupaten/kota) - menjalankan satu job per kecamatan anak
+# @no-cookie-jar
+POST {{baseUrl}}/api/requests
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+
+{
+  "category_id": {{categoryId}},
+  "regency_code": "{{regencyCode}}"
+}
+
+### Coba kirim region_code dan regency_code bersamaan - harapan 400
+# @no-cookie-jar
+POST {{baseUrl}}/api/requests
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+
+{
+  "category_id": {{categoryId}},
+  "region_code": "{{regionCode}}",
+  "regency_code": "{{regencyCode}}"
+}
+
+### Region tidak ada - harapan 404
+# @no-cookie-jar
+POST {{baseUrl}}/api/requests
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+
+{
+  "category_id": {{categoryId}},
+  "region_code": "9999999"
+}
+
+### Region level 2 dikirim sebagai region_code - harapan 400
+# @no-cookie-jar
+POST {{baseUrl}}/api/requests
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+
+{
+  "category_id": {{categoryId}},
+  "region_code": "{{regencyCode}}"
+}
+
+### Category tidak ada atau tidak aktif - harapan 404
+# @no-cookie-jar
+POST {{baseUrl}}/api/requests
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+
+{
+  "category_id": 999,
+  "region_code": "{{regionCode}}"
+}
+
+### Tanpa kategori wilayah - harapan 400
+# @no-cookie-jar
+POST {{baseUrl}}/api/requests
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+
+{
+  "category_id": {{categoryId}}
+}
+
+### Request tanpa sesi - harapan 401
+# @no-cookie-jar
+POST {{baseUrl}}/api/requests
+Accept: application/json
+Content-Type: application/json
+
+{
+  "category_id": {{categoryId}},
+  "region_code": "{{regionCode}}"
+}
+
+### Cek quota pengguna saat ini
+GET {{baseUrl}}/api/admin/settings
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}

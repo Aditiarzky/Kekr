@@ -53,14 +53,14 @@ PO perlu menerima keputusan ini saat Sprint Planning; perubahan scope dicatat se
 
 Estimasi awal untuk refinement. Acceptance criteria dan kebijakan kuota server-side tidak boleh dikorbankan demi UI.
 
-| ID | Prioritas | Story | Estimasi |
-|---|---|---|---:|
-| S5-01 | P0 | Sebagai pengguna approved, saya dapat mengambil wilayah, kategori aktif, dan status coverage untuk menentukan data yang tersedia. | 3 SP |
-| S5-02 | P0 | Sebagai pengguna approved, saya dapat meminta satu atau banyak cakupan data dengan kuota serta deduplikasi yang konsisten. | 8 SP |
-| S5-03 | P0 | Sebagai pengguna approved, saya dapat melihat daftar dan detail usaha berdasarkan cakupan dengan pagination. | 5 SP |
-| S5-04 | P0 | Sebagai pengguna, saya dapat memilih wilayah/kategori, memahami status coverage, dan mengirim permintaan data. | 3 SP |
-| S5-05 | P0 | Sebagai pengguna, saya dapat menelusuri daftar/detail usaha dan status runner di dashboard. | 5 SP |
-| S5-06 | P0 | Sebagai tim, kami dapat membuktikan aturan akses, kuota, pagination, dan alur satu wilayah end-to-end. | 3 SP |
+| ID    | Prioritas | Story                                                                                                                             | Estimasi |
+| ----- | --------- | --------------------------------------------------------------------------------------------------------------------------------- | -------: |
+| S5-01 | P0        | Sebagai pengguna approved, saya dapat mengambil wilayah, kategori aktif, dan status coverage untuk menentukan data yang tersedia. |     3 SP |
+| S5-02 | P0        | Sebagai pengguna approved, saya dapat meminta satu atau banyak cakupan data dengan kuota serta deduplikasi yang konsisten.        |     8 SP |
+| S5-03 | P0        | Sebagai pengguna approved, saya dapat melihat daftar dan detail usaha berdasarkan cakupan dengan pagination.                      |     5 SP |
+| S5-04 | P0        | Sebagai pengguna, saya dapat memilih wilayah/kategori, memahami status coverage, dan mengirim permintaan data.                    |     3 SP |
+| S5-05 | P0        | Sebagai pengguna, saya dapat menelusuri daftar/detail usaha dan status runner di dashboard.                                       |     5 SP |
+| S5-06 | P0        | Sebagai tim, kami dapat membuktikan aturan akses, kuota, pagination, dan alur satu wilayah end-to-end.                            |     3 SP |
 
 Total baseline: **27 SP**. Bila kapasitas kurang, pertahankan S5-01, S5-02, S5-04, dan jalur daftar usaha minimal untuk satu wilayah. Kemampuan request satu kecamatan harus tetap utuh; request seluruh kabupaten dapat dijadikan P1 setelah PO menyetujui pemotongan scope.
 
@@ -69,8 +69,10 @@ Total baseline: **27 SP**. Bila kapasitas kurang, pertahankan S5-01, S5-02, S5-0
 **Endpoint usulan**
 
 - `GET /api/regions?parent=<code>`: bila tanpa `parent`, kembalikan provinsi; jika parent provinsi kembalikan kabupaten/kota; jika parent kabupaten/kota kembalikan kecamatan. Respons berisi `code`, `name`, `level`, `parent_code`, dan `kind` yang diperlukan UI.
-- `GET /api/categories`: kembalikan kategori aktif dengan `id`, `slug`, `name`, dan metadata minimum untuk request. Jangan kirim `query_template` internal ke browser.
-- `GET /api/coverage?category_id=<id>&region_code=<code>`: menerima wilayah level 2 atau 3. Untuk level 2, kembalikan status per kecamatan; untuk level 3, satu status.
+  - `q`: pencarian **prefix** pada `name_norm` (case-insensitive). Bila `parent` disertakan, pencarian hanya pada anak region tersebut; bila `parent` tidak disertakan, `level` wajib `1`, `2`, atau `3`.
+  - `level`: dipilih hanya saat `parent` tidak ada; nilai 1, 2, atau 3. Saat `q` diberikan, level wajib diberikan.
+- `GET /api/categories?q=<prefix>`: kembalikan kategori aktif dengan `id`, `slug`, `name`, dan metadata minimum untuk request. `q` dicocokkan sebagai prefix pada `slug` atau `name` (case-insensitive). Tanpa `q`, kembalikan semua kategori aktif. Jangan kirim `query_template` internal ke browser.
+- `GET /api/coverage?category_id=<id>&region_code=<code>`: menerima wilayah level 2 atau 3. Untuk level 2, kembalikan status per kecamatan; untuk level 3, satu status. Tidak ada pencarian pada endpoint ini.
 
 **Perilaku dan penerimaan**
 
@@ -192,16 +194,16 @@ Total baseline: **27 SP**. Bila kapasitas kurang, pertahankan S5-01, S5-02, S5-0
 
 ## Rancangan urutan dua minggu
 
-| Hari | Fokus | Hasil review |
-|---|---|---|
-| 1 | Planning; putuskan scope kabupaten/kota, definisi quota, status coverage, filter daftar, wilayah uji | Kontrak dan Definition of Ready disetujui |
-| 2–3 | S5-01: region/category/coverage API dan state mapping | Uji lookup dan freshness per kategori |
-| 3–5 | S5-02: transaksi request, usage/quota, dedup/watcher, error 429 | Jalur request baru, fresh, active, quota tested |
-| 5–6 | S5-03: list/detail query, cursor, authorization, query plan | Pagination/filter/API contract stabil |
-| 6–7 | S5-04: request/coverage UI dan route wilayah | Flow pilih wilayah hingga request berjalan |
-| 7–8 | S5-05: list/detail usaha, runner status, loading/error/empty | Data hasil ingest dapat ditelusuri |
-| 9 | S5-06: integration, concurrency, regresi, typecheck/build | Gate teknis lulus atau bug terprioritaskan |
-| 10 | UAT database development, demo, docs, Sprint Review/retro | PO menerima atau backlog carry-over diputuskan |
+| Hari | Fokus                                                                                                | Hasil review                                    |
+| ---- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 1    | Planning; putuskan scope kabupaten/kota, definisi quota, status coverage, filter daftar, wilayah uji | Kontrak dan Definition of Ready disetujui       |
+| 2–3  | S5-01: region/category/coverage API dan state mapping                                                | Uji lookup dan freshness per kategori           |
+| 3–5  | S5-02: transaksi request, usage/quota, dedup/watcher, error 429                                      | Jalur request baru, fresh, active, quota tested |
+| 5–6  | S5-03: list/detail query, cursor, authorization, query plan                                          | Pagination/filter/API contract stabil           |
+| 6–7  | S5-04: request/coverage UI dan route wilayah                                                         | Flow pilih wilayah hingga request berjalan      |
+| 7–8  | S5-05: list/detail usaha, runner status, loading/error/empty                                         | Data hasil ingest dapat ditelusuri              |
+| 9    | S5-06: integration, concurrency, regresi, typecheck/build                                            | Gate teknis lulus atau bug terprioritaskan      |
+| 10   | UAT database development, demo, docs, Sprint Review/retro                                            | PO menerima atau backlog carry-over diputuskan  |
 
 Pembagian hari adalah panduan dependensi, bukan komitmen harian Scrum. Mulai UI memakai kontrak sementara hanya setelah bentuk API disepakati di hari pertama; hindari implementasi paralel pada kontrak request yang berubah-ubah.
 
@@ -217,17 +219,17 @@ Pembagian hari adalah panduan dependensi, bukan komitmen harian Scrum. Mulai UI 
 
 ## Risiko dan mitigasi
 
-| Risiko | Mitigasi |
-|---|---|
-| Dua request bersamaan melewati quota atau membuat job duplikat | Hitung/insert dalam transaksi, unique active-job index, tangani konflik dengan baca ulang dan tambah watcher secara idempotent. |
-| Request kabupaten/kota membuat job lebih banyak dari sisa quota | Hitung semua cakupan baru sebelum write; all-or-nothing dan `429` dengan jumlah kebutuhan/sisa yang aman ditampilkan. |
-| Freshness salah akibat zona waktu atau kategori | Timestamp epoch server, period UTC, `freshness_group` category, dan tes pada batas waktu. |
-| Listing menjadi full scan atau membuat banyak subrequest Turso | Wilayah wajib, query berindeks, cursor, `limit+1`, ukur query plan dan Worker subrequest. |
-| Satu usaha masuk lebih dari satu coverage/kategori | Query menggunakan relasi dan deduplikasi usaha pada halaman, tetap mempertahankan metadata cakupan. |
-| Hasil wilayah tidak cocok | Filter `region_match`, tampilkan status unmatched/review; tidak membuat kecocokan otomatis selain algoritma Sprint 4. |
-| Runner offline menyebabkan request seolah macet | Status runner tampil jelas; job tetap queued dan UI menyediakan status/refresh, bukan mengklaim segera selesai. |
-| Data scrape sumber nyata belum disetujui/tersedia | UAT gunakan sumber dan batas yang sudah disetujui; jangan mengubah scope menjadi scraping nyata tanpa PO. |
-| Scope sprint terlalu lebar | Prioritaskan satu kabupaten dan request kecamatan; fanout kabupaten, filter tambahan, dan dashboard agregat dapat dipindah sesuai keputusan PO. |
+| Risiko                                                          | Mitigasi                                                                                                                                        |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dua request bersamaan melewati quota atau membuat job duplikat  | Hitung/insert dalam transaksi, unique active-job index, tangani konflik dengan baca ulang dan tambah watcher secara idempotent.                 |
+| Request kabupaten/kota membuat job lebih banyak dari sisa quota | Hitung semua cakupan baru sebelum write; all-or-nothing dan `429` dengan jumlah kebutuhan/sisa yang aman ditampilkan.                           |
+| Freshness salah akibat zona waktu atau kategori                 | Timestamp epoch server, period UTC, `freshness_group` category, dan tes pada batas waktu.                                                       |
+| Listing menjadi full scan atau membuat banyak subrequest Turso  | Wilayah wajib, query berindeks, cursor, `limit+1`, ukur query plan dan Worker subrequest.                                                       |
+| Satu usaha masuk lebih dari satu coverage/kategori              | Query menggunakan relasi dan deduplikasi usaha pada halaman, tetap mempertahankan metadata cakupan.                                             |
+| Hasil wilayah tidak cocok                                       | Filter `region_match`, tampilkan status unmatched/review; tidak membuat kecocokan otomatis selain algoritma Sprint 4.                           |
+| Runner offline menyebabkan request seolah macet                 | Status runner tampil jelas; job tetap queued dan UI menyediakan status/refresh, bukan mengklaim segera selesai.                                 |
+| Data scrape sumber nyata belum disetujui/tersedia               | UAT gunakan sumber dan batas yang sudah disetujui; jangan mengubah scope menjadi scraping nyata tanpa PO.                                       |
+| Scope sprint terlalu lebar                                      | Prioritaskan satu kabupaten dan request kecamatan; fanout kabupaten, filter tambahan, dan dashboard agregat dapat dipindah sesuai keputusan PO. |
 
 ## Definition of Done Sprint 5
 

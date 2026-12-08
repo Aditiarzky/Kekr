@@ -46,6 +46,8 @@ catalogRoutes.use("*", requireDatabase, requireSession, requireApprovedAccount);
 
 const regionsQuerySchema = z.object({
   parent: z.string().trim().min(1).max(32).optional(),
+  q: z.string().trim().min(1).max(64).optional(),
+  level: z.enum(["1", "2", "3"]).optional(),
 }).strict();
 
 const coverageQuerySchema = z.object({
@@ -63,7 +65,22 @@ catalogRoutes.get(
   (c) => getRegionsController(c, c.req.valid("query")),
 );
 
-catalogRoutes.get("/categories", (c) => getCategoriesController(c));
+const categoriesQuerySchema = z.object({
+  q: z.string().trim().min(1).max(64).optional(),
+}).strict();
+
+catalogRoutes.get(
+  "/categories",
+  zValidator("query", categoriesQuerySchema, (result, c) => {
+    if (!result.success) {
+      return c.json(
+        { ok: false, error: "Parameter query kategori tidak valid." },
+        400,
+      );
+    }
+  }),
+  (c) => getCategoriesController(c, c.req.valid("query")),
+);
 
 catalogRoutes.get(
   "/coverage",

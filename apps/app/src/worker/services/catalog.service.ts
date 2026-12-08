@@ -1,13 +1,15 @@
 import { HTTPException } from "hono/http-exception";
 import type { Database } from "../db/index.js";
 import {
-  findActiveCategories,
   findActiveCategoryById,
   findCoverageRows,
   findRegionByCode,
   findRegionsByLevel,
   findRegionsByParent,
   findSettingValues,
+  searchActiveCategories,
+  searchRegionsByName,
+  searchRegionsByParentAndName,
 } from "../models/catalog.repository.js";
 import { ADMIN_SETTING_DEFINITIONS } from "../util/setting-config.js";
 
@@ -19,25 +21,52 @@ const FRESHNESS_SETTING_KEYS = [
 
 type FreshnessGroup = "default" | "fast" | "stable";
 
-export async function getRegions(db: Database, parentCode?: string) {
-  if (!parentCode) return findRegionsByLevel(db, 1);
+export async function getRegions(
+  db: Database,
+  options: { parentCode?: string; q?: string; level?: number } = {},
+) {
+  const { parentCode, q, level } = options;
+  const normalizedQ = q?.trim().toLowerCase();
 
-  const parent = await findRegionByCode(db, parentCode);
-  if (!parent) {
-    throw new HTTPException(404, { message: "Wilayah induk tidak ditemukan." });
-  }
-  if (parent.level !== 1 && parent.level !== 2) {
-    throw new HTTPException(400, {
-      message: "Wilayah induk harus berupa provinsi atau kabupaten/kota.",
-    });
+  if (parentCode) {
+    const parent = await findRegionByCode(db, parentCode);
+    if (!parent) {
+      throw new HTTPException(404, {
+        message: "Wilayah induk tidak ditemukan.",
+      });
+    }
+    if (parent.level !== 1 && parent.level !== 2) {
+      throw new HTTPException(400, {
+        message: "Wilayah induk harus berupa provinsi atau kabupaten/kota.",
+      });
+    }
+
+    const children = normalizedQ
+      ? await searchRegionsByParentAndName(db, parent.code, normalizedQ)
+      : await findRegionsByParent(db, parent.code);
+    return children.filter((region) => region.level === parent.level + 1);
   }
 
-  const children = await findRegionsByParent(db, parent.code);
-  return children.filter((region) => region.level === parent.level + 1);
+  if (normalizedQ) {
+    if (level !== 1 && level !== 2 && level !== 3) {
+      throw new HTTPException(400, {
+        message:
+          "Pencarian wilayah tanpa parent harus menyertakan level 1, 2, atau 3.",
+      });
+    }
+    return searchRegionsByName(db, normalizedQ, level);
+  }
+
+  if (level === 2 || level === 3) {
+    return findRegionsByLevel(db, level);
+  }
+
+  return findRegionsByLevel(db, 1);
 }
 
-export function getCategories(db: Database) {
-  return findActiveCategories(db);
+export function getCategories(db: Database, q?: string) {
+  const normalizedQ = q?.trim().toLowerCase();
+  return searchActiveCategories(db, normalizedQ);
 }
 
 export async function getCoverage(
@@ -52,20 +81,22 @@ export async function getCoverage(
   ]);
 
   if (!category) {
-    throw new HTTPException(404, { message: "Kategori aktif tidak ditemukan." });
+    throw new HTTPException(404, {
+      message: "Kategori aktif tidak ditemukan.",
+    });
   }
   if (!region) {
     throw new HTTPException(404, { message: "Wilayah tidak ditemukan." });
   }
   if (region.level !== 2 && region.level !== 3) {
     throw new HTTPException(400, {
-      message: "Status coverage hanya tersedia untuk kabupaten/kota atau kecamatan.",
+      message:
+        "Status coverage hanya tersedia untuk kabupaten/kota atau kecamatan.",
     });
   }
 
-  const childRegions = region.level === 2
-    ? await findRegionsByParent(db, region.code)
-    : [region];
+  const childRegions =
+    region.level === 2 ? await findRegionsByParent(db, region.code) : [region];
   const districtRegions = childRegions.filter((child) => child.level === 3);
   const rows = await findCoverageRows(
     db,
@@ -73,13 +104,12 @@ export async function getCoverage(
     districtRegions.map(({ code }) => code),
   );
 
-  const settingRows = await findSettingValues(
-    db,
-    [...FRESHNESS_SETTING_KEYS],
-  );
+  const settingRows = await findSettingValues(db, [...FRESHNESS_SETTING_KEYS]);
   const settingMap = new Map(settingRows.map(({ key, value }) => [key, value]));
   const items = districtRegions.map((district) => {
-    const row = rows.find((candidate) => candidate.regionCode === district.code);
+    const row = rows.find(
+      (candidate) => candidate.regionCode === district.code,
+    );
     return {
       region_code: district.code,
       region_name: district.name,

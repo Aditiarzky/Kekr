@@ -4,6 +4,8 @@ Setiap file mengelompokkan request berdasarkan layanan/route:
 
 - `health.http` — liveness API dan koneksi database.
 - `auth.http` — login Google, akun aktif, profil, dan logout.
+- `catalog.http` — wilayah, kategori aktif, dan status coverage, termasuk pencarian `q` per level.
+- `requests.http` — permintaan data tingkat kecamatan dan kabupaten/kota, validasi wilayah, dan alur 401/404/400.
 - `admin.http` — health admin, daftar pengguna, dan review.
 - `runner.http` — heartbeat dan lifecycle job runner.
 - `runner-status.http` — status runner untuk akun yang sudah disetujui.
@@ -31,6 +33,8 @@ Tes tersebut memakai mock service/database dan tidak mengubah database Turso. Be
 Variabel yang perlu diganti:
 
 - Auth: isi `@sessionToken` dengan **nilai cookie mentah saja**, bukan teks `__Host-umkm_session=` dan bukan seluruh header `Cookie:`. Nilai ini adalah token acak dari cookie browser; jangan gunakan `sessions.id` dari database karena database hanya menyimpan hash token. Hindari menyimpan token di file atau Git; setelah uji, hapus kembali nilainya.
+- Catalog: isi `@sessionToken` dengan sesi akun approved; endpoint katalog memakai cookie sesi seperti file `runner-status.http`, bukan token runner. Search `q` memakai prefix case-insensitive pada slug/nama (`/api/categories?q=stable`) dan pada `nameNorm` wilayah (`/api/regions?q=jawa&level=1`). Semua request GET, jadi tidak perlu header CSRF; tetap pertahankan `# @no-cookie-jar` agar cookie eksplisit dikirim. Semua request GET, jadi tidak perlu header CSRF; tetap pertahankan `# @no-cookie-jar` agar cookie eksplisit dikirim.
+- Requests: isi `@sessionToken` dengan sesi akun approved; jangan pakai token runner. Endpoint mengubah data sehingga perlu `Origin` dan `Sec-Fetch-Site: same-origin`; jangan mengirim `Content-Type` tanpa body. Nilai `@regionCode` dan `@regencyCode` harus berasal dari `/api/regions`, bukan kode acak. Jalankan dua kali request yang sama untuk membuktikan idempoten: job aktif yang kedua seharusnya hanya menambah watcher dan tidak menambah usage log. Untuk uji quota, ubah `quota.data_request.monthly` lewat `PUT /api/admin/settings` dengan akun admin, lalu kembalikan nilainya.
 - Admin: gunakan token sesi akun admin. `@userId` harus menunjuk akun uji yang statusnya sesuai keputusan.
 - Runner: isi `@runnerId` dan `@runnerToken` dari runner yang sudah terdaftar. Token harus cocok dengan SHA-256 hash pada kolom `runners.token_hash`.
 - Status runner: isi `@sessionToken` dengan nilai cookie sesi mentah milik akun approved. Endpoint ini memakai autentikasi sesi pengguna, bukan token runner.

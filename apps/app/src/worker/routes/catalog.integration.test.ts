@@ -398,6 +398,152 @@ describe("catalog API integration", () => {
     expect(body.data.every((category) => !("query_template" in category))).toBe(true);
   });
 
+  it("searches active categories by slug or name prefix", async () => {
+    const bySlug = await app.request(
+      "/api/categories?q=stable",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    expect(await bySlug.json()).toEqual({
+      ok: true,
+      data: [{
+        id: 2,
+        slug: "stable-category",
+        name: "Kategori Stabil",
+        freshness_group: "stable",
+      }],
+    });
+
+    const byNameCaseInsensitive = await app.request(
+      "/api/categories?q=kategori%20cepat",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    expect(await byNameCaseInsensitive.json()).toEqual({
+      ok: true,
+      data: [{
+        id: 1,
+        slug: "fast-category",
+        name: "Kategori Cepat",
+        freshness_group: "fast",
+      }],
+    });
+
+    const noMatch = await app.request(
+      "/api/categories?q=tidak-ada",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    expect(await noMatch.json()).toEqual({ ok: true, data: [] });
+
+    const empty = await app.request(
+      "/api/categories?q=",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    expect(empty.status).toBe(400);
+    const invalid = await app.request(
+      "/api/categories?extra=1",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    expect(invalid.status).toBe(400);
+  });
+
+  it("searches regions by level and name prefix instead of scanning every region", async () => {
+    const provinces = await app.request(
+      "/api/regions?q=jawa&level=1",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    const regencies = await app.request(
+      "/api/regions?q=jep&level=2&parent=32",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    const districts = await app.request(
+      "/api/regions?q=may&level=3&parent=3201",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    const globalSearch = await app.request(
+      "/api/regions?q=mayong&level=3",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+
+    expect(await provinces.json()).toEqual({
+      ok: true,
+      data: [{
+        code: "32",
+        name: "Jawa Tengah",
+        level: 1,
+        parent_code: null,
+        kind: null,
+      }],
+    });
+    expect(await regencies.json()).toEqual({
+      ok: true,
+      data: [{
+        code: "3201",
+        name: "Jepara",
+        level: 2,
+        parent_code: "32",
+        kind: "kabupaten",
+      }],
+    });
+    expect(await districts.json()).toEqual({
+      ok: true,
+      data: [{
+        code: "3201010",
+        name: "Mayong",
+        level: 3,
+        parent_code: "3201",
+        kind: null,
+      }],
+    });
+    expect(await globalSearch.json()).toEqual({
+      ok: true,
+      data: [{
+        code: "3201010",
+        name: "Mayong",
+        level: 3,
+        parent_code: "3201",
+        kind: null,
+      }],
+    });
+  });
+
+  it("returns ok-false for search query combinations that are invalid", async () => {
+    const responses = await Promise.all([
+      app.request(
+        "/api/regions?q=jep",
+        { headers: sessionHeaders(approvedToken) },
+        testEnvironment(),
+      ),
+      app.request(
+        "/api/regions?q=jep&level=4",
+        { headers: sessionHeaders(approvedToken) },
+        testEnvironment(),
+      ),
+      app.request(
+        "/api/regions?level=4",
+        { headers: sessionHeaders(approvedToken) },
+        testEnvironment(),
+      ),
+      app.request(
+        "/api/categories?extra=1",
+        { headers: sessionHeaders(approvedToken) },
+        testEnvironment(),
+      ),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 400]);
+    for (const response of responses) {
+      expect(await response.json()).toMatchObject({ ok: false, error: expect.any(String) });
+    }
+  });
+
   it("derives coverage states and freshness without creating records", async () => {
     const coverageBefore = await db.select().from(coverage).all();
     const jobsBefore = await db.select().from(jobs).all();

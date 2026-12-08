@@ -8,13 +8,34 @@ import type { AppEnv } from "../types.js";
 
 export async function getRegionsController(
   c: Context<AppEnv>,
-  query: { parent?: string },
+  query: { parent?: string; q?: string; level?: string },
 ) {
-  return c.json({ ok: true, data: await getRegions(c.get("db"), query.parent) });
+  const level =
+    query.level === undefined
+      ? undefined
+      : Number.parseInt(query.level, 10);
+  if (
+    query.level !== undefined &&
+    query.level !== "" &&
+    (level === undefined || Number.isNaN(level) || level < 1 || level > 3)
+  ) {
+    return c.json({ ok: false, error: "Parameter level wilayah tidak valid." }, 400);
+  }
+
+  const regions = await getRegions(c.get("db"), {
+    parentCode: query.parent,
+    q: query.q,
+    level,
+  });
+  return c.json({ ok: true, data: regions });
 }
 
-export async function getCategoriesController(c: Context<AppEnv>) {
-  return c.json({ ok: true, data: await getCategories(c.get("db")) });
+export async function getCategoriesController(
+  c: Context<AppEnv>,
+  query: { q?: string },
+) {
+  const categories = await getCategories(c.get("db"), query.q);
+  return c.json({ ok: true, data: categories });
 }
 
 export async function getCoverageController(
