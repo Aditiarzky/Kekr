@@ -6,6 +6,7 @@ Setiap file mengelompokkan request berdasarkan layanan/route:
 - `auth.http` — login Google, akun aktif, profil, dan logout.
 - `catalog.http` — wilayah, kategori aktif, dan status coverage, termasuk pencarian `q` per level.
 - `requests.http` — permintaan data tingkat kecamatan dan kabupaten/kota, validasi wilayah, dan alur 401/404/400.
+- `places.http` — daftar/detail usaha, keyset pagination, filter website/region match, dan validasi 401/400/404.
 - `admin.http` — health admin, daftar pengguna, dan review.
 - `runner.http` — heartbeat dan lifecycle job runner.
 - `runner-status.http` — status runner untuk akun yang sudah disetujui.
@@ -35,10 +36,11 @@ Variabel yang perlu diganti:
 - Auth: isi `@sessionToken` dengan **nilai cookie mentah saja**, bukan teks `__Host-umkm_session=` dan bukan seluruh header `Cookie:`. Nilai ini adalah token acak dari cookie browser; jangan gunakan `sessions.id` dari database karena database hanya menyimpan hash token. Hindari menyimpan token di file atau Git; setelah uji, hapus kembali nilainya.
 - Catalog: isi `@sessionToken` dengan sesi akun approved; endpoint katalog memakai cookie sesi seperti file `runner-status.http`, bukan token runner. Search `q` memakai prefix case-insensitive pada slug/nama (`/api/categories?q=stable`) dan pada `nameNorm` wilayah (`/api/regions?q=jawa&level=1`). Semua request GET, jadi tidak perlu header CSRF; tetap pertahankan `# @no-cookie-jar` agar cookie eksplisit dikirim. Semua request GET, jadi tidak perlu header CSRF; tetap pertahankan `# @no-cookie-jar` agar cookie eksplisit dikirim.
 - Requests: isi `@sessionToken` dengan sesi akun approved; jangan pakai token runner. Endpoint mengubah data sehingga perlu `Origin` dan `Sec-Fetch-Site: same-origin`; jangan mengirim `Content-Type` tanpa body. Nilai `@regionCode` dan `@regencyCode` harus berasal dari `/api/regions`, bukan kode acak. Jalankan dua kali request yang sama untuk membuktikan idempoten: job aktif yang kedua seharusnya hanya menambah watcher dan tidak menambah usage log. Untuk uji quota, ubah `quota.data_request.monthly` lewat `PUT /api/admin/settings` dengan akun admin, lalu kembalikan nilainya.
+- Places: isi `@sessionToken` dengan sesi akun approved, `@categoryId` dengan kategori aktif, dan `@regionCode` dengan kode kabupaten/kota atau kecamatan yang memiliki coverage. Jalankan request daftar pertama, salin `data.next_cursor` ke `@cursor`, lalu jalankan request pagination. `@placeId` menggunakan field `data.items[].id` (ID numerik internal), bukan `place_id` eksternal. Endpoint daftar hanya mengembalikan usaha yang terhubung ke coverage kategori/wilayah yang diminta.
 - Admin: gunakan token sesi akun admin. `@userId` harus menunjuk akun uji yang statusnya sesuai keputusan.
 - Runner: isi `@runnerId` dan `@runnerToken` dari runner yang sudah terdaftar. Token harus cocok dengan SHA-256 hash pada kolom `runners.token_hash`.
 - Status runner: isi `@sessionToken` dengan nilai cookie sesi mentah milik akun approved. Endpoint ini memakai autentikasi sesi pengguna, bukan token runner.
-- Pagination admin: ganti `cursor` dengan `data.nextCursor` dari respons sebelumnya.
+- Pagination admin: ganti `cursor` dengan `data.next_cursor` dari respons sebelumnya. Field response admin menggunakan `snake_case`, sama seperti endpoint produk lainnya.
 
 Request dengan cookie sesi menonaktifkan cookie jar otomatis httpyac melalui `# @no-cookie-jar`, agar header `Cookie` yang diisi eksplisit benar-benar dikirim. Mutasi berbasis cookie juga mengirim `Origin` dan `Sec-Fetch-Site` agar sesuai dengan pemeriksaan CSRF aplikasi. Request OAuth sebaiknya dimulai dari browser agar cookie transaksi OAuth dan redirect Google bekerja normal; jangan mengarang request callback karena `state`, PKCE verifier, dan cookie harus berasal dari alur tersebut.
 

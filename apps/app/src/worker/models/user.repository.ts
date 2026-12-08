@@ -223,6 +223,8 @@ export async function findAdminUsers(
       role: targetUsers.role,
       status: targetUsers.status,
       purpose: targetUsers.purpose,
+      quotaRequestsMonthly: targetUsers.quotaRequestsMonthly,
+      quotaExportMonthly: targetUsers.quotaExportMonthly,
       reviewedAt: targetUsers.reviewedAt,
       reviewedBy: targetUsers.reviewedBy,
       reviewNote: targetUsers.reviewNote,

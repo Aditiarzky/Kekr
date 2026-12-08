@@ -14,7 +14,7 @@ GET {{baseUrl}}/api/admin/users?status=pending&limit=20
 Accept: application/json
 Cookie: __Host-umkm_session={{sessionToken}}
   
-### List next page (replace cursor with data.nextCursor from previous response)
+### List next page (replace cursor with data.next_cursor from previous response)
 # @no-cookie-jar
 GET {{baseUrl}}/api/admin/users?status=pending&limit=20&cursor=paste-nextCursor-here
 Accept: application/json

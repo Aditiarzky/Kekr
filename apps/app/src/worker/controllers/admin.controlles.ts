@@ -10,6 +10,10 @@ import {
   updateAdminUserRoleService,
 } from "../services/admin.service";
 import { updateAdminSettingsSchema } from "../util/setting-config.js";
+import {
+  serializeAdminReview,
+  serializeAdminUsersPage,
+} from "./admin.response.js";
 
 const adminUserRoleSchema = z
   .object({ role: z.enum(["user", "admin"]) })
@@ -30,7 +34,7 @@ export async function findAdminUsers(c: Context<AppEnv>) {
 
     const limit = limitParam !== undefined ? Number(limitParam) : undefined;
     const result = await getAdminUsers({ status, cursor, limit }, db);
-    return c.json({ ok: true, data: result });
+    return c.json({ ok: true, data: serializeAdminUsersPage(result) });
   } catch (error) {
     console.error("Error fetching admin users:", error);
     return c.json({ ok: false, error: "Failed to fetch admin users" });
@@ -107,7 +111,10 @@ export async function createAdminReview(c: Context<AppEnv>) {
     if (reviewResult.length === 0) {
       return c.json({ ok: false, error: "Pengguna tidak ditemukan." }, 404);
     }
-    return c.json({ ok: true, data: reviewResult });
+    return c.json({
+      ok: true,
+      data: reviewResult.map(serializeAdminReview),
+    });
   } catch (error) {
     console.error("Error creating admin review:", error);
     if (
@@ -130,7 +137,13 @@ export async function getAdminSettings(c: Context<AppEnv>) {
   try {
     const db = c.get("db");
     const settings = await getAdminSettingsService(db);
-    return c.json({ ok: true, data: settings });
+    return c.json({
+      ok: true,
+      data: settings.map(({ updatedAt, ...setting }) => ({
+        ...setting,
+        updated_at: updatedAt,
+      })),
+    });
   } catch (error) {
     console.error("Error fetching admin settings:", error);
     return c.json({ ok: false, error: "Failed to fetch admin settings" });
@@ -153,7 +166,13 @@ export async function updateAdminSettings(c: Context<AppEnv>) {
       db,
       parsedData.data,
     );
-    return c.json({ ok: true, data: updatedSettings });
+    return c.json({
+      ok: true,
+      data: updatedSettings.map(({ updatedAt, ...setting }) => ({
+        ...setting,
+        updated_at: updatedAt,
+      })),
+    });
   } catch (error) {
     console.error("Error updating admin settings:", error);
     return c.json({ ok: false, error: "Failed to update admin settings" });

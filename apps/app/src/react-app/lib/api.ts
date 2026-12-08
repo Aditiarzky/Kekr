@@ -111,7 +111,7 @@ export const api = {
 export type PaginatedApiResponse<T> = {
   data: {
     items: T[];
-    nextCursor: string | null;
-    hasNextPage: boolean;
+    next_cursor: string | null;
+    has_next_page: boolean;
   };
 };

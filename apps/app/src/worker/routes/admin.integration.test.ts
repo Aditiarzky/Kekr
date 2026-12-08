@@ -248,7 +248,7 @@ describe("admin and settings integration", () => {
     expect(review.status).toBe(200);
     expect(await review.json()).toMatchObject({
       ok: true,
-      data: [{ id: userId, status: "approved", reviewedBy: 1 }],
+      data: [{ id: userId, status: "approved", reviewed_by: 1 }],
     });
 
     const updateSettings = await app.request(

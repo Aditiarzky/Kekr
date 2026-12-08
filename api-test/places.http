@@ -1,0 +1,72 @@
+@baseUrl = http://localhost:5173
+@sessionToken = replace-with-approved-user-session-token
+@categoryId = 1
+@regionCode = replace-with-region-code
+@placeId = replace-with-place-id
+@pageSize = 10
+@cursor = replace-with-next-cursor
+
+### GET /api/places - daftar usaha berdasarkan kabupaten/kota dan kategori
+# region_code wajib. category_id harus kategori aktif.
+# @no-cookie-jar
+GET {{baseUrl}}/api/places?region_code={{regionCode}}&category_id={{categoryId}}&limit={{pageSize}}
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### GET /api/places - halaman berikutnya dengan keyset cursor
+# Isi @cursor dengan data.next_cursor dari respons halaman sebelumnya.
+# Cursor bersifat opaque/base64url; jangan diubah atau diisi dengan ID usaha.
+# @no-cookie-jar
+GET {{baseUrl}}/api/places?region_code={{regionCode}}&category_id={{categoryId}}&limit={{pageSize}}&cursor={{cursor}}
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### GET /api/places - filter jenis website
+# Nilai website_type: none, website, instagram, facebook, tiktok,
+# whatsapp, linkinbio, marketplace, atau other.
+# @no-cookie-jar
+GET {{baseUrl}}/api/places?region_code={{regionCode}}&category_id={{categoryId}}&website_type=website&limit={{pageSize}}
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### GET /api/places - filter status pencocokan wilayah
+# Nilai region_match: matched, unmatched, atau review.
+# @no-cookie-jar
+GET {{baseUrl}}/api/places?region_code={{regionCode}}&category_id={{categoryId}}&region_match=matched&limit={{pageSize}}
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### GET /api/places/:id - detail usaha
+# @placeId harus merupakan data.id dari respons daftar usaha, bukan place_id eksternal.
+# @no-cookie-jar
+GET {{baseUrl}}/api/places/{{placeId}}
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### GET /api/places - tanpa sesi (harapan 401)
+GET {{baseUrl}}/api/places?region_code={{regionCode}}&category_id={{categoryId}}&limit={{pageSize}}
+Accept: application/json
+
+### GET /api/places - category_id tidak ada (harapan 400)
+# @no-cookie-jar
+GET {{baseUrl}}/api/places?region_code={{regionCode}}&limit={{pageSize}}
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### GET /api/places - cursor tidak valid (harapan 400)
+# @no-cookie-jar
+GET {{baseUrl}}/api/places?region_code={{regionCode}}&category_id={{categoryId}}&cursor=invalid&limit={{pageSize}}
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### GET /api/places - limit melebihi maksimum 50 (harapan 400)
+# @no-cookie-jar
+GET {{baseUrl}}/api/places?region_code={{regionCode}}&category_id={{categoryId}}&limit=51
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+
+### GET /api/places/:id - usaha tidak ditemukan (harapan 404)
+# @no-cookie-jar
+GET {{baseUrl}}/api/places/999999999
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}

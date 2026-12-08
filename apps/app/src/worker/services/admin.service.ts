@@ -17,6 +17,7 @@ import {
   type AdminSettingKey,
   updateAdminSettingsSchema,
 } from "../util/setting-config.js";
+import { decodeCursor, encodeCursor } from "../util/cursor.js";
 
 const VALID_STATUSES = [
   "pending",
@@ -41,35 +42,6 @@ export type adminSettingsBody = {
   [K in AdminSettingKey]?: number | string;
 };
 
-function encodeCursor(payload: {
-  createdAt: number;
-  id: number;
-}): string {
-  return Buffer.from(JSON.stringify(payload)).toString("base64url");
-}
-
-function decodeCursor(cursor: string): {
-  createdAt: number;
-  id: number;
-} {
-  try {
-    const json = Buffer.from(cursor, "base64url").toString("utf-8");
-    const parsed = JSON.parse(json);
-
-    if (
-      !Number.isSafeInteger(parsed.createdAt) ||
-      !Number.isSafeInteger(parsed.id) ||
-      parsed.id < 1
-    ) {
-      throw new Error("Invalid cursor structure");
-    }
-
-    return { createdAt: parsed.createdAt, id: parsed.id };
-  } catch {
-    throw new Error("VALIDATION_ERROR: Format cursor tidak valid");
-  }
-}
-
 export async function getAdminUsers(query: adminUserQuery, db: Database) {
   //validasi query status
   if (query.status && !isAdminUserStatus(query.status)) {
@@ -91,7 +63,14 @@ export async function getAdminUsers(query: adminUserQuery, db: Database) {
   //decode cursor
 
   if (query.cursor) {
-    const decoded = decodeCursor(query.cursor);
+    const decoded = decodeCursor<{ createdAt: number; id: number }>(query.cursor);
+    if (
+      !Number.isSafeInteger(decoded.createdAt) ||
+      !Number.isSafeInteger(decoded.id) ||
+      decoded.id < 1
+    ) {
+      throw new Error("VALIDATION_ERROR: Format cursor tidak valid");
+    }
     conditions.push(
       or(
         lt(users.createdAt, decoded.createdAt),
