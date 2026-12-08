@@ -45,6 +45,7 @@ describe("request API integration", () => {
   let db: Database;
   let app: Hono<AppEnv>;
   let approvedToken: string;
+  let adminToken: string;
   let nonApprovedTokens: string[];
   let now: number;
 
@@ -175,6 +176,7 @@ describe("request API integration", () => {
     };
 
     approvedToken = await createUserSession("approved", "user", "approved@example.test");
+    adminToken = await createUserSession("approved", "admin", "admin@example.test");
     nonApprovedTokens = await Promise.all(
       ["pending", "rejected", "suspended"].map((status) =>
         createUserSession(status, "user", `${status}@example.test`),
@@ -412,6 +414,37 @@ describe("request API integration", () => {
       ok: false,
       code: "global_daily_limit",
     });
+  });
+
+  it("allows admins past monthly, concurrent, and global job quotas without changing limits", async () => {
+    await db.update(settings).set({ value: "0" })
+      .where(eq(settings.key, "quota.data_request.monthly")).run();
+    await db.update(settings).set({ value: "0" })
+      .where(eq(settings.key, "quota.data_request.concurrent")).run();
+    await db.update(settings).set({ value: "0" })
+      .where(eq(settings.key, "quota.global.jobs_daily")).run();
+
+    const adminResponse = await postRequest(adminToken, {
+      category_id: 1,
+      region_code: "3201010",
+    });
+    expect(adminResponse.status).toBe(200);
+    expect(await adminResponse.json()).toMatchObject({ ok: true });
+
+    const regularResponse = await postRequest(approvedToken, {
+      category_id: 1,
+      region_code: "3201020",
+    });
+    expect(regularResponse.status).toBe(429);
+    expect(await regularResponse.json()).toMatchObject({
+      ok: false,
+      code: "monthly_quota",
+    });
+
+    const limits = await db.select().from(settings).all();
+    expect(limits.find((setting) => setting.key === "quota.data_request.monthly")?.value).toBe("0");
+    expect(limits.find((setting) => setting.key === "quota.data_request.concurrent")?.value).toBe("0");
+    expect(limits.find((setting) => setting.key === "quota.global.jobs_daily")?.value).toBe("0");
   });
 
   it("follows an active job by adding watcher only once and does not charge", async () => {

@@ -1,8 +1,8 @@
 @baseUrl = http://localhost:5173
-@sessionToken = replace-with-approved-user-session-token
-@categoryId = 1
-@regionCode = 3201010
-@regencyCode = 3201
+@sessionToken = 919299397f1e2dbb784408ac8f0d40154db81febc0e03941180dd89527a9c3c7
+@categoryId = 2
+@regionCode = 11.02.16
+@regencyCode = 17.06
 
 ### Request data level 3 (kecamatan) - uji idempotensi: jalankan dua kali
 # @no-cookie-jar

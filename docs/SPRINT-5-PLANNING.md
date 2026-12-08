@@ -105,6 +105,7 @@ Total baseline: **27 SP**. Bila kapasitas kurang, pertahankan S5-01, S5-02, S5-0
 4. Hitung batas bulanan pengguna: gunakan `users.quota_requests_monthly` bila terisi, selain itu setting `quota.data_request.monthly`. Pemakaian dihitung dari `usage_log` kind `data_request` pada periode bulan berjalan.
 5. Hitung batas concurrent dari job unik milik/diikuti pengguna dengan status queued/running dan bandingkan dengan `quota.data_request.concurrent`.
 6. Hitung jumlah job scrape baru yang akan dibuat hari ini dan bandingkan dengan `quota.global.jobs_daily`.
+   - Akun admin melewati batas bulanan, concurrent, dan global harian; jangan mengubah setting global untuk memberi pengecualian admin, karena batas tersebut tetap berlaku untuk akun user.
 7. Bila satu batas terlampaui, tolak seluruh transaksi `429`; jangan membuat job, watcher, coverage baru, atau usage log parsial.
 8. Dalam satu transaksi, upsert coverage yang belum ada, bentuk query dari template kategori dan nama wilayah yang berasal dari DB, buat job scrape baru, catat satu `usage_log` untuk setiap cakupan baru, dan hubungkan requester melalui `requested_by`/`job_watchers` sesuai kontrak yang disepakati.
 9. Untuk job queued/running yang sudah ada, tambah watcher secara idempotent tanpa biaya bulanan baru. Untuk coverage fresh, jangan buat job atau usage log.

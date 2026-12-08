@@ -15,6 +15,7 @@ export async function postRequestController(
   const result = await createDataRequest(
     c.get("db"),
     c.get("authUser").id,
+    c.get("authUser").role === "admin" ? "admin" : "user",
     params,
   );
 

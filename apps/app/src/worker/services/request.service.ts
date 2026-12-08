@@ -61,6 +61,7 @@ function makeError(
 export async function createDataRequest(
   db: Database,
   userId: number,
+  userRole: "admin" | "user",
   input: RequestInput,
   now = Math.floor(Date.now() / 1000),
 ) {
@@ -186,26 +187,28 @@ export async function createDataRequest(
         newSubscriptions += 1;
       }
     }
-    if (usedMonthly + newRequests > monthlyLimit) {
-      return makeError(
-        429,
-        "monthly_quota",
-        `Kuota bulanan tidak mencukupi: ${usedMonthly}/${monthlyLimit} digunakan, ${newRequests} dibutuhkan.`,
-      );
-    }
-    if (activeCount + newRequests + newSubscriptions > concurrentLimit) {
-      return makeError(
-        429,
-        "concurrent_quota",
-        `Kuota concurrent tidak mencukupi: ${activeCount}/${concurrentLimit} job aktif, ${newRequests + newSubscriptions} dibutuhkan.`,
-      );
-    }
-    if (jobsToday + newRequests > dailyLimit) {
-      return makeError(
-        429,
-        "global_daily_limit",
-        `Batas job harian tidak mencukupi: ${jobsToday}/${dailyLimit} job dibuat, ${newRequests} dibutuhkan.`,
-      );
+    if (userRole !== "admin") {
+      if (usedMonthly + newRequests > monthlyLimit) {
+        return makeError(
+          429,
+          "monthly_quota",
+          `Kuota bulanan tidak mencukupi: ${usedMonthly}/${monthlyLimit} digunakan, ${newRequests} dibutuhkan.`,
+        );
+      }
+      if (activeCount + newRequests + newSubscriptions > concurrentLimit) {
+        return makeError(
+          429,
+          "concurrent_quota",
+          `Kuota concurrent tidak mencukupi: ${activeCount}/${concurrentLimit} job aktif, ${newRequests + newSubscriptions} dibutuhkan.`,
+        );
+      }
+      if (jobsToday + newRequests > dailyLimit) {
+        return makeError(
+          429,
+          "global_daily_limit",
+          `Batas job harian tidak mencukupi: ${jobsToday}/${dailyLimit} job dibuat, ${newRequests} dibutuhkan.`,
+        );
+      }
     }
 
     const items: RequestItem[] = [];
