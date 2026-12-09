@@ -15,12 +15,26 @@ export async function getPlacesController(
   c: Context<AppEnv>,
   query: PlacesQuery,
 ) {
-  return c.json({ ok: true, data: await listPlaces(c.get("db"), query) });
+  const authUser = c.get("authUser");
+  return c.json({
+    ok: true,
+    data: await listPlaces(c.get("db"), query, {
+      userId: authUser.id,
+      isAdmin: authUser.role === "admin",
+    }),
+  });
 }
 
 export async function getPlaceDetailController(
   c: Context<AppEnv>,
   id: number,
 ) {
-  return c.json({ ok: true, data: await getPlaceDetail(c.get("db"), id) });
+  const authUser = c.get("authUser");
+  return c.json({
+    ok: true,
+    data: await getPlaceDetail(c.get("db"), id, {
+      userId: authUser.id,
+      isAdmin: authUser.role === "admin",
+    }),
+  });
 }

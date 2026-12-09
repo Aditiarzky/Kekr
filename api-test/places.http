@@ -1,13 +1,15 @@
 @baseUrl = http://localhost:5173
-@sessionToken = replace-with-approved-user-session-token
+@sessionToken = 0439642dfac16d0b56bd35462aa4f5f24f6f0ed07cf9f1aac71be78767d6d662
 @categoryId = 1
-@regionCode = replace-with-region-code
-@placeId = replace-with-place-id
+@regionCode = 33.20.04
+@placeId = 1
 @pageSize = 10
-@cursor = replace-with-next-cursor
+@cursor = ""
 
 ### GET /api/places - daftar usaha berdasarkan kabupaten/kota dan kategori
 # region_code wajib. category_id harus kategori aktif.
+# Untuk user biasa, region_code harus berada di kabupaten/kota yang ada di user_monitored_regions.
+# Admin dapat mengakses wilayah tanpa pantauan.
 # @no-cookie-jar
 GET {{baseUrl}}/api/places?region_code={{regionCode}}&category_id={{categoryId}}&limit={{pageSize}}
 Accept: application/json

@@ -5,6 +5,7 @@ import {
   findPlaceCoverageIds,
   findPlaceById,
   findPlacesByCoverage,
+  isRegionMonitored,
 } from "../models/places.repository.js";
 import { findActiveCategoryById, findRegionByCode } from "../models/catalog.repository.js";
 import { decodeCursor, encodeCursor } from "../util/cursor.js";
@@ -19,6 +20,7 @@ export async function listPlaces(
     cursor?: string;
     limit?: number;
   },
+  access: { userId: number; isAdmin: boolean },
 ) {
   const limit = Math.min(query.limit ?? 20, 50);
   const cursor = query.cursor
@@ -30,6 +32,13 @@ export async function listPlaces(
   if (region.level !== 2 && region.level !== 3) {
     throw new HTTPException(400, {
       message: "region_code harus berupa kabupaten/kota atau kecamatan.",
+    });
+  }
+
+  const regencyCode = region.level === 2 ? region.code : region.parentCode;
+  if (!access.isAdmin && (!regencyCode || !(await isRegionMonitored(db, access.userId, regencyCode)))) {
+    throw new HTTPException(403, {
+      message: "Wilayah usaha belum termasuk wilayah pantauan Anda.",
     });
   }
 
@@ -82,9 +91,27 @@ export async function listPlaces(
   };
 }
 
-export async function getPlaceDetail(db: Database, id: number) {
+export async function getPlaceDetail(
+  db: Database,
+  id: number,
+  access: { userId: number; isAdmin: boolean },
+) {
   const place = await findPlaceById(db, id);
   if (!place) throw new HTTPException(404, { message: "Usaha tidak ditemukan." });
+
+  if (!access.isAdmin) {
+    let regencyCode = place.regencyCode;
+    if (!regencyCode && place.regionCode) {
+      const placeRegion = await findRegionByCode(db, place.regionCode);
+      regencyCode = placeRegion?.level === 2
+        ? placeRegion.code
+        : placeRegion?.parentCode ?? null;
+    }
+    if (!regencyCode || !(await isRegionMonitored(db, access.userId, regencyCode))) {
+      throw new HTTPException(404, { message: "Usaha tidak ditemukan." });
+    }
+  }
+
   return {
     ...toPlaceResponse(place),
     coverages: await findPlaceCoverageDetails(db, id),

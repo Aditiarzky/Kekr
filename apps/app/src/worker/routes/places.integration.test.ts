@@ -26,6 +26,7 @@ describe("places API integration", () => {
   let db: Database;
   let app: Hono<AppEnv>;
   let approvedToken: string;
+  let adminToken: string;
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -54,6 +55,13 @@ describe("places API integration", () => {
         id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
         query_template TEXT NOT NULL, freshness_group TEXT NOT NULL DEFAULT 'default',
         is_active INTEGER NOT NULL DEFAULT 1
+      );
+      CREATE TABLE user_monitored_regions (
+        user_id INTEGER NOT NULL,
+        region_code TEXT NOT NULL,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+        PRIMARY KEY (user_id, region_code)
       );
       CREATE TABLE coverage (
         id INTEGER PRIMARY KEY, category_id INTEGER NOT NULL, region_code TEXT NOT NULL,
@@ -87,11 +95,25 @@ describe("places API integration", () => {
     }).returning({ id: schema.users.id }).get();
     if (!user) throw new Error("Gagal membuat fixture akun.");
     approvedToken = (await createSession(db, user.id)).token;
+    const admin = await db.insert(schema.users).values({
+      email: "admin@example.test",
+      googleSub: "admin-sub",
+      name: "Admin User",
+      role: "admin",
+      status: "approved",
+    }).returning({ id: schema.users.id }).get();
+    if (!admin) throw new Error("Gagal membuat fixture admin.");
+    adminToken = (await createSession(db, admin.id)).token;
 
     await db.insert(schema.regions).values([
       { code: "3201", level: 2, parentCode: "32", name: "Jepara", nameNorm: "jepara", kind: "kabupaten" },
       { code: "3201010", level: 3, parentCode: "3201", name: "Kedung", nameNorm: "kedung" },
     ]);
+    await db.insert(schema.userMonitoredRegions).values({
+      userId: user.id,
+      regionCode: "3201",
+      isDefault: 1,
+    });
     await db.insert(schema.categories).values([
       { id: 1, slug: "warung", name: "Warung", queryTemplate: "internal:{region}", isActive: 1 },
       { id: 2, slug: "inactive", name: "Inactive", queryTemplate: "internal:{region}", isActive: 0 },
@@ -197,6 +219,38 @@ describe("places API integration", () => {
       env,
     );
     expect(missingPlace.status).toBe(404);
+  });
+
+  it("enforces monitored regencies for users and bypasses them for admins", async () => {
+    await db.delete(schema.userMonitoredRegions);
+
+    const userList = await app.request(
+      "/api/places?region_code=3201&category_id=1",
+      { headers: headers(approvedToken) },
+      env,
+    );
+    expect(userList.status).toBe(403);
+
+    const userDetail = await app.request(
+      "/api/places/1",
+      { headers: headers(approvedToken) },
+      env,
+    );
+    expect(userDetail.status).toBe(404);
+
+    const adminList = await app.request(
+      "/api/places?region_code=3201&category_id=1",
+      { headers: headers(adminToken) },
+      env,
+    );
+    expect(adminList.status).toBe(200);
+
+    const adminDetail = await app.request(
+      "/api/places/1",
+      { headers: headers(adminToken) },
+      env,
+    );
+    expect(adminDetail.status).toBe(200);
   });
 
   it("returns safe place detail with related coverage and requires a session", async () => {

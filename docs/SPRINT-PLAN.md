@@ -89,7 +89,7 @@
 
 Detail backlog, kontrak API, kuota, dan alur UAT ada di [SPRINT-5-PLANNING.md](./SPRINT-5-PLANNING.md).
 
-**Sprint Goal:** pengguna approved dapat memilih wilayah/kategori, meminta data dengan aturan kuota, dan melihat hasil scrape.
+**Sprint Goal:** pengguna approved dapat mengelola wilayah pantauan, meminta data dengan aturan kuota, melihat hasil scrape, dan memantau usaha pilihan.
 
 **Backlog utama**
 
@@ -97,12 +97,16 @@ Detail backlog, kontrak API, kuota, dan alur UAT ada di [SPRINT-5-PLANNING.md](.
 - Implementasikan aturan `POST /api/requests`: approved, freshness, job aktif/watchers, kuota per pengguna/bersamaan, serta batas global harian.
 - UI pemilihan provinsi/kabupaten/kecamatan dan kategori; status none/fresh/stale/queued/running/failed.
 - UI daftar dan detail usaha, status runner, empty/error/loading states, dan informasi sumber data.
+- Personalisasi wilayah: maksimal 15 kabupaten/kota, satu wilayah default, saran wilayah via geolokasi setelah izin eksplisit dengan pemetaan dataset batas lokal, dan fallback manual.
+- Pantau/berhenti pantau usaha secara idempotent; Beranda dan daftar/detail usaha dibatasi ke wilayah pantauan.
 
 **Kriteria penerimaan**
 
 - Cakupan fresh dan job aktif yang sama tidak memotong kuota tambahan.
 - Request baru tercatat ke usage log dan antrean; saat kuota habis API mengembalikan `429` dengan alasan yang bisa dipahami.
 - Filter/paginasi menghasilkan data benar tanpa full scan yang tidak perlu.
+- Pengguna dapat mengelola hingga 15 wilayah, default tetap tunggal, koordinat perangkat tidak disimpan, dan pilihan manual tetap tersedia.
+- Pengguna dapat memantau/melepas pantauan usaha tanpa mengubah data usaha bersama; data yang dibaca dashboard hanya berasal dari wilayah pantauan.
 - Satu wilayah uji dapat diproses end-to-end; target awal data tersedia kurang dari 15 menit sejak job diambil, atau penyimpangan diukur dan dicatat.
 
 **Milestone:** rilis MVP internal terbatas untuk satu kabupaten/kota.
@@ -154,27 +158,6 @@ Item berikut tidak masuk target MVP kecuali diprioritaskan ulang:
 - Cadangan Turso terjadwal ke penyimpanan terpisah dan uji pemulihan berkala.
 - Optimasi cache/kueri setelah metrik produksi menunjukkan kebutuhan.
 - Pendaftaran umum setelah OAuth consent screen, kebijakan privasi, kuota, dan operasi disetujui.
-
-### Personalisasi wilayah dan pantau usaha
-
-Usulan backlog produk; belum dimasukkan ke komitmen sprint. Tujuannya membuat data dashboard relevan bagi tiap pengguna dan mengurangi query/pemuatan seluruh data yang tidak dibutuhkan.
-
-**Keputusan awal**
-
-- Saat onboarding, tawarkan saran kabupaten/kota dari geolokasi browser hanya setelah pengguna memberi izin. Pengguna mengonfirmasi saran tersebut; bila izin ditolak, sediakan pemilihan manual.
-- Metode pemetaan koordinat menjadi kode kabupaten/kota (dataset batas wilayah atau layanan geocoding) masih perlu dipilih; jangan menyimpan koordinat mentah.
-- Pengguna dapat memantau maksimal 15 kabupaten/kota, termasuk wilayah default. Simpan kode wilayah saja, bukan koordinat/alamat perangkat.
-- Pengguna dapat memantau usaha tertentu untuk mengetahui perubahan datanya.
-- Schema dasar memakai `user_monitored_regions` (dengan penanda wilayah default) dan `user_place_watches`. Relasi ini hanya menyimpan pilihan pengguna; belum membuat atau mengirim notifikasi.
-
-**Pekerjaan dan kriteria penerimaan saat diprioritaskan**
-
-- API onboarding/pengelolaan wilayah memvalidasi level kabupaten/kota dan batas 15 di server; satu pengguna hanya memiliki satu wilayah default.
-- Halaman Wilayah memungkinkan pengguna melihat, menambah, menghapus, dan menetapkan wilayah default; wilayah awal dapat disarankan dari browser dengan persetujuan eksplisit.
-- Beranda dan daftar usaha hanya memuat wilayah pantauan; pengguna dapat menambahkan wilayah lain melalui halaman Wilayah atau alur yang relevan di data usaha, dengan batas 15 tetap berlaku.
-- Aksi pantau/berhenti memantau usaha idempotent dan tidak mengubah record usaha bersama.
-- Daftar usaha, halaman detail, dan ringkasan tetap memiliki loading, empty, dan error state serta memakai filter/index yang sesuai.
-- Tentukan event perubahan, kanal, preferensi, serta retensi notifikasi dalam refinement terpisah sebelum menambah tabel notifikasi atau mengirim alert.
 
 ## Scrum cadence dan Definition of Ready/Done
 

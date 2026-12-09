@@ -6,6 +6,7 @@ import {
   coveragePlaces,
   places,
   regions,
+  userMonitoredRegions,
 } from "../db/schema.js";
 
 export const placeColumns = {
@@ -39,6 +40,22 @@ export type PlaceRow = typeof places.$inferSelect;
 
 export function findPlaceById(db: Database, id: number) {
   return db.select(placeColumns).from(places).where(eq(places.id, id)).get();
+}
+
+export function isRegionMonitored(
+  db: Database,
+  userId: number,
+  regencyCode: string,
+) {
+  return db
+    .select({ regionCode: userMonitoredRegions.regionCode })
+    .from(userMonitoredRegions)
+    .where(and(
+      eq(userMonitoredRegions.userId, userId),
+      eq(userMonitoredRegions.regionCode, regencyCode),
+    ))
+    .get()
+    .then(Boolean);
 }
 
 export function findPlaceCoverageDetails(db: Database, placeId: number) {
