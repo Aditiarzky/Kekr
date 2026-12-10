@@ -3,8 +3,21 @@
 @categoryId = 2
 @regionCode = 11.02.16
 @regencyCode = 17.06
+@requestCursor = replace-with-next-cursor
 
-### Request data level 3 (kecamatan) - uji idempotensi: jalankan dua kali
+### GET /api/requests - daftar request yang dibuat user
+GET {{baseUrl}}/api/requests?limit=20
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
+### GET /api/requests - halaman berikutnya
+# Isi @requestCursor dengan data.next_cursor dari respons sebelumnya.
+GET {{baseUrl}}/api/requests?limit=20&cursor={{requestCursor}}
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
 # @no-cookie-jar
 POST {{baseUrl}}/api/requests
 Accept: application/json

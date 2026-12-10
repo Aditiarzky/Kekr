@@ -1,6 +1,12 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../types.js";
+import { listUserRequests } from "../services/request-list.service.js";
 import { createDataRequest } from "../services/request.service.js";
+
+export async function getRequestsController(c: Context<AppEnv>, query: { cursor?: string; limit?: number }) {
+  return c.json({ ok: true, data: await listUserRequests(c.get("db"), c.get("authUser").id, query) });
+}
+
 
 type RequestBody = {
   region_code?: string;

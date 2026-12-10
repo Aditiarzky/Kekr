@@ -134,7 +134,7 @@ function geometryContains(
   if (geometry.type === "Polygon")
     return polygonContains(geometry.coordinates as Polygon, point);
   if (geometry.type === "MultiPolygon") {
-    return (geometry.coordinates as Polygon[][]).some((polygon) => polygonContains(polygon, point));
+    return (geometry.coordinates as Polygon[]).some((polygon) => polygonContains(polygon, point));
   }
   return false;
 }

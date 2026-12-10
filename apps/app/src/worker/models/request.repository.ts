@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { Database, DatabaseSession } from "../db/index.js";
 import {
   categories,
@@ -11,8 +11,52 @@ import {
   users,
 } from "../db/schema.js";
 
-export function findCoverageById(db: Database, coverageId: number) {
-  return db.select().from(coverage).where(eq(coverage.id, coverageId)).get();
+export function findUserRequestedJobs(
+  db: Database,
+  userId: number,
+  cursor: { createdAt: number; id: number } | null,
+  limit: number,
+) {
+  const cursorCondition = cursor
+    ? or(
+        sql`${jobs.createdAt} < ${cursor.createdAt}`,
+        and(
+          eq(jobs.createdAt, cursor.createdAt),
+          sql`${jobs.id} < ${cursor.id}`,
+        ),
+      )
+    : undefined;
+
+  return db
+    .select({
+      id: jobs.id,
+      status: jobs.status,
+      type: jobs.type,
+      resultCount: jobs.resultCount,
+      error: jobs.error,
+      createdAt: jobs.createdAt,
+      startedAt: jobs.startedAt,
+      finishedAt: jobs.finishedAt,
+      coverageId: coverage.id,
+      regionCode: coverage.regionCode,
+      regencyCode: coverage.regencyCode,
+      categoryId: categories.id,
+      categorySlug: categories.slug,
+      categoryName: categories.name,
+      regionName: regions.name,
+    })
+    .from(jobs)
+    .innerJoin(coverage, eq(coverage.id, jobs.coverageId))
+    .innerJoin(categories, eq(categories.id, coverage.categoryId))
+    .innerJoin(regions, eq(regions.code, coverage.regionCode))
+    .where(and(
+      eq(jobs.requestedBy, userId),
+      eq(jobs.type, "scrape"),
+      cursorCondition,
+    ))
+    .orderBy(desc(jobs.createdAt), desc(jobs.id))
+    .limit(limit + 1)
+    .all();
 }
 
 export function findOrCreateCoverage(
