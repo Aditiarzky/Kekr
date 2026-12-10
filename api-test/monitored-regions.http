@@ -1,0 +1,47 @@
+@baseUrl = http://localhost:5173
+@sessionToken = replace-with-approved-user-session-token
+@regionCode = replace-with-level-2-region-code
+
+### GET /api/me/regions - daftar wilayah pantauan akun sendiri
+GET {{baseUrl}}/api/me/regions
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
+### POST /api/me/regions - tambah kabupaten/kota
+POST {{baseUrl}}/api/me/regions
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
+{"region_code":"{{regionCode}}"}
+
+### PATCH /api/me/regions/:code/default - ubah default
+PATCH {{baseUrl}}/api/me/regions/{{regionCode}}/default
+Accept: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
+### DELETE /api/me/regions/:code - hapus wilayah
+DELETE {{baseUrl}}/api/me/regions/{{regionCode}}
+Accept: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
+### POST /api/me/regions - level kecamatan (harapan 400)
+POST {{baseUrl}}/api/me/regions
+Accept: application/json
+Content-Type: application/json
+Origin: {{baseUrl}}
+Sec-Fetch-Site: same-origin
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
+{"region_code":"replace-with-level-3-code"}

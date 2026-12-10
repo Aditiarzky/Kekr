@@ -6,6 +6,7 @@ import { HomePage } from "../pages/HomePage.js";
 import { LoginPage } from "../pages/LoginPage.js";
 import { UsersPage } from "../pages/UsersPage.js";
 import { SettingsPage } from "../pages/SettingsPage.js";
+import { RegionsPage } from "../pages/RegionsPage.js";
 
 export function AppRoutes() {
   return (
@@ -46,6 +47,7 @@ export function AppRoutes() {
               </ProtectedRoute>
             }
           />
+          <Route path="regions" element={<RegionsPage />} />
           <Route path="*" element={<Navigate to="/dash" replace />} />
         </Route>
       </Route>

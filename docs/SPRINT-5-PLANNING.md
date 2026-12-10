@@ -60,16 +60,16 @@ PO perlu menerima keputusan ini saat Sprint Planning; perubahan scope dicatat se
 
 Estimasi awal untuk refinement. Acceptance criteria dan kebijakan kuota server-side tidak boleh dikorbankan demi UI.
 
-| ID    | Prioritas | Story                                                                                                                             | Estimasi |
-| ----- | --------- | --------------------------------------------------------------------------------------------------------------------------------- | -------: |
-| S5-01 | P0        | Sebagai pengguna approved, saya dapat mengambil wilayah, kategori aktif, dan status coverage untuk menentukan data yang tersedia. |     3 SP |
-| S5-02 | P0        | Sebagai pengguna approved, saya dapat meminta satu atau banyak cakupan data dengan kuota serta deduplikasi yang konsisten.        |     8 SP |
-| S5-03 | P0        | Sebagai pengguna approved, saya dapat melihat daftar dan detail usaha berdasarkan cakupan dengan pagination.                      |     5 SP |
-| S5-04 | P0        | Sebagai pengguna, saya dapat mengelola hingga 15 wilayah pantauan, menetapkan default, dan menerima saran wilayah setelah consent geolokasi. | 8 SP |
-| S5-05 | P0        | Sebagai pengguna, saya dapat memilih wilayah pantauan/kategori, memahami status coverage, dan mengirim permintaan data.         | 3 SP |
-| S5-06 | P0        | Sebagai pengguna, saya dapat memantau/melepas pantauan usaha secara idempotent.                                                 | 3 SP |
-| S5-07 | P0        | Sebagai pengguna, saya dapat menelusuri daftar/detail usaha dan status runner di dashboard.                                       | 5 SP |
-| S5-08 | P0        | Sebagai tim, kami dapat membuktikan akses wilayah, pantauan usaha, kuota, pagination, dan alur end-to-end.                        | 3 SP |
+| ID    | Prioritas | Story                                                                                                                                        | Estimasi |
+| ----- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------: |
+| S5-01 | P0        | Sebagai pengguna approved, saya dapat mengambil wilayah, kategori aktif, dan status coverage untuk menentukan data yang tersedia.            |     3 SP |
+| S5-02 | P0        | Sebagai pengguna approved, saya dapat meminta satu atau banyak cakupan data dengan kuota serta deduplikasi yang konsisten.                   |     8 SP |
+| S5-03 | P0        | Sebagai pengguna approved, saya dapat melihat daftar dan detail usaha berdasarkan cakupan dengan pagination.                                 |     5 SP |
+| S5-04 | P0        | Sebagai pengguna, saya dapat mengelola hingga 15 wilayah pantauan, menetapkan default, dan menerima saran wilayah setelah consent geolokasi. |     8 SP |
+| S5-05 | P0        | Sebagai pengguna, saya dapat memilih wilayah pantauan/kategori, memahami status coverage, dan mengirim permintaan data.                      |     3 SP |
+| S5-06 | P0        | Sebagai pengguna, saya dapat memantau/melepas pantauan usaha secara idempotent.                                                              |     3 SP |
+| S5-07 | P0        | Sebagai pengguna, saya dapat menelusuri daftar/detail usaha dan status runner di dashboard.                                                  |     5 SP |
+| S5-08 | P0        | Sebagai tim, kami dapat membuktikan akses wilayah, pantauan usaha, kuota, pagination, dan alur end-to-end.                                   |     3 SP |
 
 Total baseline yang diperbarui: **38 SP**. Pengguna melaporkan sudah mengerjakan sampai S5-03 (baseline 16 SP); estimasi sisa setelah S5-03 adalah **22 SP**. Estimasi ini perlu dikonfirmasi terhadap kapasitas tim saat Planning. Jika perlu memotong scope, pertahankan batas akses wilayah server-side, wilayah pantauan/default, dan request satu kecamatan; kurangi fanout kabupaten atau presentasi non-esensial hanya dengan persetujuan PO.
 
@@ -150,6 +150,29 @@ Total baseline yang diperbarui: **38 SP**. Pengguna melaporkan sudah mengerjakan
 - Respons tidak mengembalikan `raw_json`, email/requester, token, atau field enrichment internal yang belum menjadi fitur pengguna.
 - Detail usaha yang tidak ada menghasilkan `404`; respons hanya memuat data usaha publik yang disetujui untuk ditampilkan, tanpa requester, user watch, token, atau field internal.
 
+### S5-04 — API wilayah pantauan, default, dan saran geolokasi (8 SP)
+
+**Endpoint usulan**
+
+- `GET /api/me/regions`: daftar wilayah level kabupaten/kota pengguna dengan `code`, `name`, `kind`, `is_default`, dan `created_at`.
+- `POST /api/me/regions`: tambah `region_code` level 2; duplikat mengembalikan state yang sama tanpa membuat row baru.
+- `PATCH /api/me/regions/:code/default`: jadikan wilayah milik pengguna sebagai default.
+- `DELETE /api/me/regions/:code`: hapus wilayah milik pengguna. Jika yang dihapus default dan masih ada wilayah lain, promosikan wilayah tertua; jika kosong, tidak ada default.
+
+**Perilaku dan acceptance criteria**
+
+- API memakai `authUser.id` dari session dan tidak menerima `user_id` dari client. Hanya akun approved boleh membaca/mengubah daftar sendiri.
+- Server menolak wilayah yang bukan level kabupaten/kota dan penambahan ke-16 dengan kode error stabil. Batas tetap benar pada dua request penambahan paralel; unique default tetap tunggal.
+- Penambahan pertama otomatis menjadi default. Set default hanya berlaku untuk wilayah yang sudah dipantau pengguna. Aksi default untuk wilayah asing menghasilkan 404/409 tanpa mengubah default sebelumnya.
+- Semua mutation dijalankan dalam transaksi; indeks/constraint yang ada dipakai untuk default tunggal. Bila race batas 15 tidak dapat dijamin oleh transaksi adapter saat ini, tambahkan mekanisme database-safe dan migration setelah ditinjau.
+- `/dash/regions` menjadi setup wilayah pertama setelah akun disetujui, lalu menampilkan daftar, default, sisa slot dari 15, tambah/hapus, dan ubah default. Hapus wilayah memakai konfirmasi bila wilayah itu default atau memiliki data pilihan terkait.
+- Geolokasi hanya dipanggil setelah klik tombol yang menjelaskan tujuan dan izin browser. Hasilnya adalah saran; pengguna mengonfirmasi sebelum kode wilayah disimpan.
+- Gunakan dataset polygon kabupaten/kota lokal yang sumber, tanggal/version, lisensi, atribusi, dan proses pembaruannya tercatat. Lakukan point-in-polygon di browser; jangan mengirim atau menyimpan latitude/longitude.
+- Polygon kosong/tidak tersedia, lokasi ditolak, timeout, akurasi rendah, atau titik cocok ke nol/lebih dari satu wilayah menghasilkan fallback manual yang jelas; jangan menebak atau memilih wilayah otomatis.
+- Dataset lokal tidak membuat initial bundle membesar tanpa batas; lazy-load/simplify polygon bila perlu dan ukur ukuran artifact.
+- Update service request dan places yang sudah dibuat: penambahan/request coverage serta listing/detail usaha wajib memastikan kabupaten/kota target berada di `user_monitored_regions` pengguna. Beranda memakai default; pengguna bisa mengganti hanya ke wilayah pantauan.
+- Menghapus wilayah tidak menghapus record `user_place_watches`; pantauan usaha di wilayah itu tidak ditampilkan/dapat diakses sampai wilayah dipantau kembali. Konfirmasi kebijakan ini pada refinement.
+
 ### S5-05 — UI wilayah pantauan/request data dan cakupan (3 SP)
 
 **Halaman**
@@ -169,6 +192,23 @@ Total baseline yang diperbarui: **38 SP**. Pengguna melaporkan sudah mengerjakan
 - Jika pengguna belum mempunyai wilayah pantauan, tampilkan empty state dengan aksi tambah wilayah dan nonaktifkan request sampai wilayah ditambahkan.
 - Pemilih wilayah request hanya menawarkan kabupaten/kota pantauan; perubahan daftar pantauan membatalkan pilihan/cursor yang sudah tidak valid.
 - UI tetap usable di mobile, keyboard, dan tema light/dark; labels dan status dapat dibaca screen reader.
+
+### S5-06 — Pantau usaha per pengguna (3 SP)
+
+**Endpoint usulan**
+
+- `POST /api/places/:id/watch`: buat relasi watch untuk user aktif.
+- `DELETE /api/places/:id/watch`: hapus relasi watch user aktif; kedua aksi idempotent.
+- Tambahkan `is_watched` untuk user aktif di list/detail dan filter `watched=true` pada `GET /api/places`.
+
+**Acceptance criteria**
+
+- Hanya akun approved yang dapat menambah/menghapus watch; id user selalu berasal dari session.
+- Watch hanya dapat dibuat untuk usaha yang boleh diakses dalam wilayah pantauan user.
+- Pengulangan POST/DELETE menghasilkan state yang sama dan tidak membuat duplikasi; uniqueness `(user_id, place_id)` tetap sumber kebenaran.
+- Daftar pantauan dapat dilihat melalui filter di `/dash/businesses`; halaman detail dan item daftar mempunyai aksi berlabel pantau/berhenti pantau dengan feedback pending/success/error.
+- Watch/unwatch tidak mengubah record `places`, coverage, data pengguna lain, dan tidak mengirim notifikasi.
+- Mutasi region list dan watch hanya memengaruhi akun pemanggil.
 
 ### S5-07 — UI daftar/detail usaha dan status runner (5 SP)
 
@@ -212,46 +252,6 @@ Total baseline yang diperbarui: **38 SP**. Pengguna melaporkan sudah mengerjakan
 - Tidak ada data usaha contoh yang tampil seperti data riil.
 - PO menerima alur satu wilayah uji dan daftar limitasi MVP.
 
-### S5-04 — API wilayah pantauan, default, dan saran geolokasi (8 SP)
-
-**Endpoint usulan**
-
-- `GET /api/me/regions`: daftar wilayah level kabupaten/kota pengguna dengan `code`, `name`, `kind`, `is_default`, dan `created_at`.
-- `POST /api/me/regions`: tambah `region_code` level 2; duplikat mengembalikan state yang sama tanpa membuat row baru.
-- `PATCH /api/me/regions/:code/default`: jadikan wilayah milik pengguna sebagai default.
-- `DELETE /api/me/regions/:code`: hapus wilayah milik pengguna. Jika yang dihapus default dan masih ada wilayah lain, promosikan wilayah tertua; jika kosong, tidak ada default.
-
-**Perilaku dan acceptance criteria**
-
-- API memakai `authUser.id` dari session dan tidak menerima `user_id` dari client. Hanya akun approved boleh membaca/mengubah daftar sendiri.
-- Server menolak wilayah yang bukan level kabupaten/kota dan penambahan ke-16 dengan kode error stabil. Batas tetap benar pada dua request penambahan paralel; unique default tetap tunggal.
-- Penambahan pertama otomatis menjadi default. Set default hanya berlaku untuk wilayah yang sudah dipantau pengguna. Aksi default untuk wilayah asing menghasilkan 404/409 tanpa mengubah default sebelumnya.
-- Semua mutation dijalankan dalam transaksi; indeks/constraint yang ada dipakai untuk default tunggal. Bila race batas 15 tidak dapat dijamin oleh transaksi adapter saat ini, tambahkan mekanisme database-safe dan migration setelah ditinjau.
-- `/dash/regions` menjadi setup wilayah pertama setelah akun disetujui, lalu menampilkan daftar, default, sisa slot dari 15, tambah/hapus, dan ubah default. Hapus wilayah memakai konfirmasi bila wilayah itu default atau memiliki data pilihan terkait.
-- Geolokasi hanya dipanggil setelah klik tombol yang menjelaskan tujuan dan izin browser. Hasilnya adalah saran; pengguna mengonfirmasi sebelum kode wilayah disimpan.
-- Gunakan dataset polygon kabupaten/kota lokal yang sumber, tanggal/version, lisensi, atribusi, dan proses pembaruannya tercatat. Lakukan point-in-polygon di browser; jangan mengirim atau menyimpan latitude/longitude.
-- Polygon kosong/tidak tersedia, lokasi ditolak, timeout, akurasi rendah, atau titik cocok ke nol/lebih dari satu wilayah menghasilkan fallback manual yang jelas; jangan menebak atau memilih wilayah otomatis.
-- Dataset lokal tidak membuat initial bundle membesar tanpa batas; lazy-load/simplify polygon bila perlu dan ukur ukuran artifact.
-- Update service request dan places yang sudah dibuat: penambahan/request coverage serta listing/detail usaha wajib memastikan kabupaten/kota target berada di `user_monitored_regions` pengguna. Beranda memakai default; pengguna bisa mengganti hanya ke wilayah pantauan.
-- Menghapus wilayah tidak menghapus record `user_place_watches`; pantauan usaha di wilayah itu tidak ditampilkan/dapat diakses sampai wilayah dipantau kembali. Konfirmasi kebijakan ini pada refinement.
-
-### S5-06 — Pantau usaha per pengguna (3 SP)
-
-**Endpoint usulan**
-
-- `POST /api/places/:id/watch`: buat relasi watch untuk user aktif.
-- `DELETE /api/places/:id/watch`: hapus relasi watch user aktif; kedua aksi idempotent.
-- Tambahkan `is_watched` untuk user aktif di list/detail dan filter `watched=true` pada `GET /api/places`.
-
-**Acceptance criteria**
-
-- Hanya akun approved yang dapat menambah/menghapus watch; id user selalu berasal dari session.
-- Watch hanya dapat dibuat untuk usaha yang boleh diakses dalam wilayah pantauan user.
-- Pengulangan POST/DELETE menghasilkan state yang sama dan tidak membuat duplikasi; uniqueness `(user_id, place_id)` tetap sumber kebenaran.
-- Daftar pantauan dapat dilihat melalui filter di `/dash/businesses`; halaman detail dan item daftar mempunyai aksi berlabel pantau/berhenti pantau dengan feedback pending/success/error.
-- Watch/unwatch tidak mengubah record `places`, coverage, data pengguna lain, dan tidak mengirim notifikasi.
-- Mutasi region list dan watch hanya memengaruhi akun pemanggil.
-
 ## Urutan awal (digantikan)
 
 | Hari | Fokus                                                                                                | Hasil review                                    |
@@ -271,16 +271,16 @@ Tabel di atas adalah rencana awal sebelum backlog personalisasi masuk komitmen; 
 
 Dengan asumsi S5-01 sampai S5-03 sudah dikerjakan seperti dilaporkan, rencana sisa sprint:
 
-| Hari | Fokus | Hasil review |
-|---|---|---|
-| 1 | Refine delta; setujui batas/default, consent, sumber/lisensi polygon, kebijakan hapus region/watch, dan scope UAT | Kontrak delta dan Definition of Ready jelas |
-| 2–4 | S5-04: endpoint wilayah pantauan, default, cap 15, scope guard request/places; siapkan dataset polygon lokal dan point-in-polygon | API mengisolasi data tiap pengguna; saran geolokasi punya fallback manual |
-| 4–5 | Integrasikan S5-04 ke S5-05: UI wilayah pantauan dan pemilih wilayah request | Request memakai daftar wilayah yang sudah disimpan |
-| 5–6 | S5-06: watch/unwatch dan filter pantauan; integrasikan ke S5-07 | State pantauan idempotent dan privat |
-| 6–7 | Selesaikan S5-07: daftar/detail usaha, Home default, status dan state UI | Semua view mengikuti wilayah pantauan |
-| 8 | Regression S5-01/02/03 dengan region scope baru; test race cap 15/default/watch | Tidak ada akses lintas pengguna/wilayah |
-| 9 | S5-08: integrasi, pipeline, perbaikan blocker | Acceptance inti terverifikasi |
-| 10 | UAT development, demo, dokumentasi, Sprint Review/retro | PO menerima atau menyepakati carry-over |
+| Hari | Fokus                                                                                                                             | Hasil review                                                              |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 1    | Refine delta; setujui batas/default, consent, sumber/lisensi polygon, kebijakan hapus region/watch, dan scope UAT                 | Kontrak delta dan Definition of Ready jelas                               |
+| 2–4  | S5-04: endpoint wilayah pantauan, default, cap 15, scope guard request/places; siapkan dataset polygon lokal dan point-in-polygon | API mengisolasi data tiap pengguna; saran geolokasi punya fallback manual |
+| 4–5  | Integrasikan S5-04 ke S5-05: UI wilayah pantauan dan pemilih wilayah request                                                      | Request memakai daftar wilayah yang sudah disimpan                        |
+| 5–6  | S5-06: watch/unwatch dan filter pantauan; integrasikan ke S5-07                                                                   | State pantauan idempotent dan privat                                      |
+| 6–7  | Selesaikan S5-07: daftar/detail usaha, Home default, status dan state UI                                                          | Semua view mengikuti wilayah pantauan                                     |
+| 8    | Regression S5-01/02/03 dengan region scope baru; test race cap 15/default/watch                                                   | Tidak ada akses lintas pengguna/wilayah                                   |
+| 9    | S5-08: integrasi, pipeline, perbaikan blocker                                                                                     | Acceptance inti terverifikasi                                             |
+| 10   | UAT development, demo, dokumentasi, Sprint Review/retro                                                                           | PO menerima atau menyepakati carry-over                                   |
 
 Pembagian hari adalah panduan dependensi, bukan komitmen harian Scrum. Kontrak API dan kebijakan privasi lokasi harus disepakati sebelum frontend/backend mengerjakan alur terkait secara paralel.
 
@@ -299,22 +299,22 @@ Pembagian hari adalah panduan dependensi, bukan komitmen harian Scrum. Kontrak A
 
 ## Risiko dan mitigasi
 
-| Risiko                                                          | Mitigasi                                                                                                                                        |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dua request bersamaan melewati quota atau membuat job duplikat  | Hitung/insert dalam transaksi, unique active-job index, tangani konflik dengan baca ulang dan tambah watcher secara idempotent.                 |
-| Request kabupaten/kota membuat job lebih banyak dari sisa quota | Hitung semua cakupan baru sebelum write; all-or-nothing dan `429` dengan jumlah kebutuhan/sisa yang aman ditampilkan.                           |
-| Freshness salah akibat zona waktu atau kategori                 | Timestamp epoch server, period UTC, `freshness_group` category, dan tes pada batas waktu.                                                       |
-| Listing menjadi full scan atau membuat banyak subrequest Turso  | Wilayah wajib, query berindeks, cursor, `limit+1`, ukur query plan dan Worker subrequest.                                                       |
-| Satu usaha masuk lebih dari satu coverage/kategori              | Query menggunakan relasi dan deduplikasi usaha pada halaman, tetap mempertahankan metadata cakupan.                                             |
-| Hasil wilayah tidak cocok                                       | Filter `region_match`, tampilkan status unmatched/review; tidak membuat kecocokan otomatis selain algoritma Sprint 4.                           |
-| Runner offline menyebabkan request seolah macet                 | Status runner tampil jelas; job tetap queued dan UI menyediakan status/refresh, bukan mengklaim segera selesai.                                 |
-| Data scrape sumber nyata belum disetujui/tersedia               | UAT gunakan sumber dan batas yang sudah disetujui; jangan mengubah scope menjadi scraping nyata tanpa PO.                                       |
-| Saran lokasi keliru di perbatasan atau polygon tidak cocok      | Jangan pilih otomatis jika tidak ada tepat satu kecocokan; minta konfirmasi dan pertahankan pilihan manual.                                    |
-| Dataset polygon menambah ukuran bundle atau lisensinya tidak sesuai | Pilih data berlisensi jelas, simplify/lazy-load berdasarkan provinsi, ukur artifact dan lakukan review lisensi sebelum rilis.               |
-| Koordinat lokasi pengguna terekspos atau tersimpan              | Minta consent setelah aksi, lakukan matching lokal, jangan kirim atau log koordinat, simpan hanya kode wilayah.                                  |
-| Dua penambahan wilayah paralel melewati batas 15                | Transaksi/constraint database-safe; tes konkurensi dan kembalikan konflik tanpa partial write.                                                   |
-| Penghapusan wilayah meninggalkan akses data tidak terjaga        | Filter request/list/detail di server berdasarkan `user_monitored_regions`; tes API langsung setelah wilayah dilepas.                              |
-| Scope sprint terlalu lebar                                      | Konfirmasi estimasi 22 SP sisa; fanout kabupaten, filter tambahan, atau kosmetik UI dipindah dengan keputusan PO, bukan access control.          |
+| Risiko                                                              | Mitigasi                                                                                                                                |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Dua request bersamaan melewati quota atau membuat job duplikat      | Hitung/insert dalam transaksi, unique active-job index, tangani konflik dengan baca ulang dan tambah watcher secara idempotent.         |
+| Request kabupaten/kota membuat job lebih banyak dari sisa quota     | Hitung semua cakupan baru sebelum write; all-or-nothing dan `429` dengan jumlah kebutuhan/sisa yang aman ditampilkan.                   |
+| Freshness salah akibat zona waktu atau kategori                     | Timestamp epoch server, period UTC, `freshness_group` category, dan tes pada batas waktu.                                               |
+| Listing menjadi full scan atau membuat banyak subrequest Turso      | Wilayah wajib, query berindeks, cursor, `limit+1`, ukur query plan dan Worker subrequest.                                               |
+| Satu usaha masuk lebih dari satu coverage/kategori                  | Query menggunakan relasi dan deduplikasi usaha pada halaman, tetap mempertahankan metadata cakupan.                                     |
+| Hasil wilayah tidak cocok                                           | Filter `region_match`, tampilkan status unmatched/review; tidak membuat kecocokan otomatis selain algoritma Sprint 4.                   |
+| Runner offline menyebabkan request seolah macet                     | Status runner tampil jelas; job tetap queued dan UI menyediakan status/refresh, bukan mengklaim segera selesai.                         |
+| Data scrape sumber nyata belum disetujui/tersedia                   | UAT gunakan sumber dan batas yang sudah disetujui; jangan mengubah scope menjadi scraping nyata tanpa PO.                               |
+| Saran lokasi keliru di perbatasan atau polygon tidak cocok          | Jangan pilih otomatis jika tidak ada tepat satu kecocokan; minta konfirmasi dan pertahankan pilihan manual.                             |
+| Dataset polygon menambah ukuran bundle atau lisensinya tidak sesuai | Pilih data berlisensi jelas, simplify/lazy-load berdasarkan provinsi, ukur artifact dan lakukan review lisensi sebelum rilis.           |
+| Koordinat lokasi pengguna terekspos atau tersimpan                  | Minta consent setelah aksi, lakukan matching lokal, jangan kirim atau log koordinat, simpan hanya kode wilayah.                         |
+| Dua penambahan wilayah paralel melewati batas 15                    | Transaksi/constraint database-safe; tes konkurensi dan kembalikan konflik tanpa partial write.                                          |
+| Penghapusan wilayah meninggalkan akses data tidak terjaga           | Filter request/list/detail di server berdasarkan `user_monitored_regions`; tes API langsung setelah wilayah dilepas.                    |
+| Scope sprint terlalu lebar                                          | Konfirmasi estimasi 22 SP sisa; fanout kabupaten, filter tambahan, atau kosmetik UI dipindah dengan keputusan PO, bukan access control. |
 
 ## Definition of Done Sprint 5
 
