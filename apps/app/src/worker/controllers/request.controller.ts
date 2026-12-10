@@ -3,10 +3,21 @@ import type { AppEnv } from "../types.js";
 import { listUserRequests } from "../services/request-list.service.js";
 import { createDataRequest } from "../services/request.service.js";
 
-export async function getRequestsController(c: Context<AppEnv>, query: { cursor?: string; limit?: number }) {
-  return c.json({ ok: true, data: await listUserRequests(c.get("db"), c.get("authUser").id, query) });
+export async function getRequestsController(
+  c: Context<AppEnv>,
+  query: {
+    cursor?: string;
+    limit?: number;
+    status?: "queued" | "running" | "done" | "failed" | "cancelled";
+    region_code?: string;
+    category_id?: number;
+  },
+) {
+  return c.json({
+    ok: true,
+    data: await listUserRequests(c.get("db"), c.get("authUser").id, query),
+  });
 }
-
 
 type RequestBody = {
   region_code?: string;
@@ -55,9 +66,7 @@ export async function postRequestController(
               region_code: firstItem.region_code,
               region_level: result.level,
             },
-            watchers: firstItem.job
-              ? [{ user_id: c.get("authUser").id }]
-              : [],
+            watchers: firstItem.job ? [{ user_id: c.get("authUser").id }] : [],
           }
         : {}),
     },

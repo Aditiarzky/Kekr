@@ -3,3 +3,8 @@ export type RequestPayload = {
   regency_code?: string;
   category_id: number;
 };
+
+export type RequestsParam = {
+  cursor?: string;
+  limit?: number;
+};

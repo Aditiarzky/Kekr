@@ -11,9 +11,16 @@ import {
   users,
 } from "../db/schema.js";
 
+export type RequestListFilters = {
+  status?: "queued" | "running" | "done" | "failed" | "cancelled";
+  regionCode?: string;
+  categoryId?: number;
+};
+
 export function findUserRequestedJobs(
   db: Database,
   userId: number,
+  filters: RequestListFilters,
   cursor: { createdAt: number; id: number } | null,
   limit: number,
 ) {
@@ -26,6 +33,19 @@ export function findUserRequestedJobs(
         ),
       )
     : undefined;
+  const filterConditions = [
+    eq(jobs.requestedBy, userId),
+    eq(jobs.type, "scrape"),
+    filters.status ? eq(jobs.status, filters.status) : undefined,
+    filters.categoryId ? eq(categories.id, filters.categoryId) : undefined,
+    filters.regionCode
+      ? or(
+          eq(coverage.regionCode, filters.regionCode),
+          eq(coverage.regencyCode, filters.regionCode),
+        )
+      : undefined,
+    cursorCondition,
+  ];
 
   return db
     .select({
@@ -49,11 +69,7 @@ export function findUserRequestedJobs(
     .innerJoin(coverage, eq(coverage.id, jobs.coverageId))
     .innerJoin(categories, eq(categories.id, coverage.categoryId))
     .innerJoin(regions, eq(regions.code, coverage.regionCode))
-    .where(and(
-      eq(jobs.requestedBy, userId),
-      eq(jobs.type, "scrape"),
-      cursorCondition,
-    ))
+    .where(and(...filterConditions))
     .orderBy(desc(jobs.createdAt), desc(jobs.id))
     .limit(limit + 1)
     .all();

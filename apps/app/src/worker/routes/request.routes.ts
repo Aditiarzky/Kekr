@@ -56,6 +56,9 @@ const requestBodySchema = z
 const requestListQuerySchema = z.object({
   cursor: z.string().trim().min(1).max(512).optional(),
   limit: z.coerce.number().int().min(1).max(50).optional(),
+  status: z.enum(["queued", "running", "done", "failed", "cancelled"]).optional(),
+  region_code: z.string().trim().min(1).max(32).optional(),
+  category_id: z.coerce.number().int().positive().optional(),
 }).strict();
 
 requestRoutes.get(

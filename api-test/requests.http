@@ -4,6 +4,9 @@
 @regionCode = 11.02.16
 @regencyCode = 17.06
 @requestCursor = replace-with-next-cursor
+@requestStatus = running
+@requestRegionCode = replace-with-region-or-regency-code
+@requestCategoryId = 1
 
 ### GET /api/requests - daftar request yang dibuat user
 GET {{baseUrl}}/api/requests?limit=20
@@ -11,7 +14,12 @@ Accept: application/json
 Cookie: __Host-umkm_session={{sessionToken}}
 # @no-cookie-jar
 
-### GET /api/requests - halaman berikutnya
+### GET /api/requests - filter status, wilayah, dan kategori
+GET {{baseUrl}}/api/requests?status={{requestStatus}}&region_code={{requestRegionCode}}&category_id={{requestCategoryId}}&limit=20
+Accept: application/json
+Cookie: __Host-umkm_session={{sessionToken}}
+# @no-cookie-jar
+
 # Isi @requestCursor dengan data.next_cursor dari respons sebelumnya.
 GET {{baseUrl}}/api/requests?limit=20&cursor={{requestCursor}}
 Accept: application/json

@@ -1,24 +1,41 @@
 import { HTTPException } from "hono/http-exception";
 import type { Database } from "../db/index.js";
-import { findUserRequestedJobs } from "../models/request.repository.js";
+import { findUserRequestedJobs, type RequestListFilters } from "../models/request.repository.js";
 import { decodeCursor, encodeCursor } from "../util/cursor.js";
 
 const MAX_LIMIT = 50;
 
-type RequestCursor = { createdAt: number; id: number };
+type RequestCursor = {
+  createdAt: number;
+  id: number;
+  status: RequestListFilters["status"] | null;
+  regionCode: string | null;
+  categoryId: number | null;
+};
 
 export async function listUserRequests(
   db: Database,
   userId: number,
-  query: { cursor?: string; limit?: number },
+  query: {
+    cursor?: string;
+    limit?: number;
+    status?: RequestListFilters["status"];
+    region_code?: string;
+    category_id?: number;
+  },
 ) {
   const limit = query.limit ?? 20;
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new HTTPException(400, { message: "Limit harus berada antara 1 dan 50." });
   }
 
-  const cursor = query.cursor ? decodeRequestCursor(query.cursor) : null;
-  const rows = await findUserRequestedJobs(db, userId, cursor, limit);
+  const filters: RequestListFilters = {
+    status: query.status,
+    regionCode: query.region_code,
+    categoryId: query.category_id,
+  };
+  const cursor = query.cursor ? decodeRequestCursor(query.cursor, filters) : null;
+  const rows = await findUserRequestedJobs(db, userId, filters, cursor, limit);
   const hasNextPage = rows.length > limit;
   const items = hasNextPage ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1];
@@ -44,13 +61,19 @@ export async function listUserRequests(
       },
     })),
     next_cursor: hasNextPage && last
-      ? encodeCursor({ createdAt: last.createdAt, id: last.id })
+      ? encodeCursor({
+          createdAt: last.createdAt,
+          id: last.id,
+          status: filters.status ?? null,
+          regionCode: filters.regionCode ?? null,
+          categoryId: filters.categoryId ?? null,
+        })
       : null,
     has_next_page: hasNextPage,
   };
 }
 
-function decodeRequestCursor(value: string): RequestCursor {
+function decodeRequestCursor(value: string, filters: RequestListFilters): RequestCursor {
   let cursor: Partial<RequestCursor>;
   try {
     cursor = decodeCursor<Partial<RequestCursor>>(value);
@@ -65,9 +88,18 @@ function decodeRequestCursor(value: string): RequestCursor {
     !Number.isSafeInteger(createdAt) ||
     !Number.isSafeInteger(id) ||
     createdAt < 0 ||
-    id < 1
+    id < 1 ||
+    cursor.status !== (filters.status ?? null) ||
+    cursor.regionCode !== (filters.regionCode ?? null) ||
+    cursor.categoryId !== (filters.categoryId ?? null)
   ) {
     throw new HTTPException(400, { message: "Cursor request tidak valid." });
   }
-  return { createdAt, id };
+  return {
+    createdAt,
+    id,
+    status: cursor.status ?? null,
+    regionCode: cursor.regionCode ?? null,
+    categoryId: cursor.categoryId ?? null,
+  };
 }
