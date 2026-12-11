@@ -201,7 +201,7 @@ export const jobs = sqliteTable(
     check("ck_jobs_type", sql`${t.type} IN ('scrape','enrich')`),
     check(
       "ck_jobs_status",
-      sql`${t.status} IN ('queued','running','done','failed','cancelled')`,
+      sql`${t.status} IN ('queued','running','done','failed')`,
     ),
   ],
 );

@@ -1,12 +1,7 @@
 -- Development-only cleanup. A running job is left untouched; rerun after it finishes.
 BEGIN;
 
-UPDATE jobs
-SET status = 'cancelled',
-    runner_id = NULL,
-    lease_expires_at = NULL,
-    finished_at = unixepoch(),
-    error = 'S4-01 development fixture cleaned up'
+DELETE FROM jobs
 WHERE status = 'queued'
   AND CASE
     WHEN json_valid(payload_json)
@@ -14,7 +9,7 @@ WHERE status = 'queued'
   END = 's4-01-mayong-kelontong';
 
 DELETE FROM jobs
-WHERE status IN ('done', 'failed', 'cancelled')
+WHERE status IN ('done', 'failed')
   AND CASE
     WHEN json_valid(payload_json)
     THEN json_extract(payload_json, '$.fixture_id')

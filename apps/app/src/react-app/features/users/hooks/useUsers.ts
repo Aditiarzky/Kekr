@@ -3,19 +3,10 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import {
-  reviewUser,
-  updateAdminUserRole,
-} from "../services/users.api";
-import {
-  getUsersInfiniteQueryOptions,
-  userKeys,
-} from "./usersQueryOptions";
+import { reviewUser, updateAdminUserRole } from "../services/users.api";
+import { getUsersInfiniteQueryOptions, userKeys } from "./usersQueryOptions";
 import type { UsersFilter } from "./usersQueryOptions";
-import type {
-  AdminReviewPayload,
-  AdminUserRolePayload,
-} from "../types/users";
+import type { AdminReviewPayload, AdminUserRolePayload } from "../types/users";
 import type { MutationConfig } from "@/lib/react-query";
 
 type UseAdminReviewOptions = {
@@ -71,12 +62,15 @@ export function useChangeAdminUserRole({
 }: UseAdminUserRoleOptions) {
   const queryClient = useQueryClient();
 
+  const { onSuccess, ...restConfig } = mutationConfig || {};
+
   return useMutation({
     mutationFn: updateAdminUserRole,
-    onSuccess: (data, variables, onMutateResult, context) => {
+    onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: userKeys.all });
-      mutationConfig?.onSuccess?.(data, variables, onMutateResult, context);
+      mutationConfig?.onSuccess?.(...args);
     },
+    ...restConfig,
   });
 }
 

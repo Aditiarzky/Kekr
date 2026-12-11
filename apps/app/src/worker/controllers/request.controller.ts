@@ -8,14 +8,20 @@ export async function getRequestsController(
   query: {
     cursor?: string;
     limit?: number;
-    status?: "queued" | "running" | "done" | "failed" | "cancelled";
+    status?: "queued" | "running" | "done" | "failed";
     region_code?: string;
     category_id?: number;
   },
 ) {
+  const authUser = c.get("authUser");
   return c.json({
     ok: true,
-    data: await listUserRequests(c.get("db"), c.get("authUser").id, query),
+    data: await listUserRequests(
+      c.get("db"),
+      authUser.id,
+      authUser.role === "admin" ? "admin" : "user",
+      query,
+    ),
   });
 }
 

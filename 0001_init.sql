@@ -106,7 +106,7 @@ CREATE TABLE jobs (
   type              TEXT    NOT NULL CHECK (type IN ('scrape','enrich')),
   coverage_id       INTEGER REFERENCES coverage(id) ON DELETE CASCADE,   -- untuk type 'scrape'
   payload_json      TEXT    NOT NULL DEFAULT '{}',   -- scrape: query + parameter; enrich: daftar place yang dicek
-  status            TEXT    NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed','cancelled')),
+  status            TEXT    NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed')),
   priority          INTEGER NOT NULL DEFAULT 0,
   requested_by      INTEGER REFERENCES users(id),    -- NULL = dibuat sistem/admin
   attempts          INTEGER NOT NULL DEFAULT 0,

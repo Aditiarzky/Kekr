@@ -582,8 +582,147 @@ describe("request API integration", () => {
       .toEqual(["3201010", "3201020", "3201030"]);
   });
 
+  it("lists only the user's requested jobs with quota and status summary", async () => {
+    const user = await db.select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, "approved@example.test"))
+      .get();
+    if (!user) throw new Error("Akun fixture tidak ditemukan.");
+
+    const coverageRows = await db.insert(coverage).values([
+      { categoryId: 1, regionCode: "3201010", regencyCode: "3201", status: "done", resultCount: 3 },
+      { categoryId: 1, regionCode: "3201020", regencyCode: "3201", status: "failed", resultCount: 0 },
+      { categoryId: 2, regionCode: "3201030", regencyCode: "3201", status: "running", resultCount: null },
+    ]).returning({ id: coverage.id }).all();
+    const otherUser = await db.insert(users).values({
+      email: "request-owner-other@example.test",
+      googleSub: "request-owner-other-sub",
+      name: "Other Request Owner",
+      status: "approved",
+    }).returning({ id: users.id }).get();
+    if (!otherUser) throw new Error("User fixture lain gagal dibuat.");
+
+    await db.insert(jobs).values([
+      { type: "scrape", coverageId: coverageRows[0]!.id, status: "done", requestedBy: user.id, createdAt: now - 30, resultCount: 3 },
+      { type: "scrape", coverageId: coverageRows[1]!.id, status: "failed", requestedBy: user.id, createdAt: now - 20, error: "runner gagal" },
+      { type: "scrape", coverageId: coverageRows[2]!.id, status: "running", requestedBy: user.id, createdAt: now - 10 },
+      { type: "scrape", coverageId: coverageRows[0]!.id, status: "queued", requestedBy: otherUser.id, createdAt: now },
+    ]);
+    await db.insert(usageLog).values({
+      userId: user.id,
+      kind: "data_request",
+      amount: 2,
+      period: new Date(now * 1000).toISOString().slice(0, 7),
+      refJobId: null,
+    });
+
+    const response = await app.request(
+      "/api/requests?limit=10",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json() as {
+      ok: boolean;
+      data: {
+        items: Array<{ id: number; status: string }>;
+        summary: {
+          quota: { limit: number | null; used: number; remaining: number | null; unlimited: boolean };
+          counts: { total: number; queued: number; running: number; done: number; failed: number };
+          categories: Array<{ id: number; slug: string; name: string; count: number }>;
+        };
+      };
+    };
+    expect(body.data.items).toHaveLength(3);
+    expect(body.data.items.map((item) => item.status)).toEqual(["running", "failed", "done"]);
+    expect(body.data.summary.quota).toMatchObject({ limit: 10, used: 2, remaining: 8, unlimited: false });
+    expect(body.data.summary.counts).toEqual({ total: 3, queued: 0, running: 1, done: 1, failed: 1 });
+    expect(body.data.summary.categories).toEqual([
+      { id: 1, slug: "fast-category", name: "Kategori Cepat", count: 2 },
+      { id: 2, slug: "stable-category", name: "Kategori Stabil", count: 1 },
+    ]);
+  });
+
+  it("filters request list by status, regency, and category", async () => {
+    const user = await db.select({ id: users.id }).from(users)
+      .where(eq(users.email, "approved@example.test")).get();
+    if (!user) throw new Error("Akun fixture tidak ditemukan.");
+    const rows = await db.insert(coverage).values([
+      { categoryId: 1, regionCode: "3201010", regencyCode: "3201", status: "queued" },
+      { categoryId: 2, regionCode: "3201020", regencyCode: "3201", status: "queued" },
+    ]).returning({ id: coverage.id }).all();
+    await db.insert(jobs).values([
+      { type: "scrape", coverageId: rows[0]!.id, status: "queued", requestedBy: user.id, createdAt: now - 2 },
+      { type: "scrape", coverageId: rows[1]!.id, status: "running", requestedBy: user.id, createdAt: now - 1 },
+    ]);
+
+    const response = await app.request(
+      "/api/requests?status=queued&region_code=3201&category_id=1",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json() as {
+      data: {
+        items: Array<{ status: string; coverage: { category_id: number; regency_code: string } }>;
+        summary: {
+          categories: Array<{ id: number; slug: string; name: string; count: number }>;
+        };
+      };
+    };
+    expect(body.data.items).toHaveLength(1);
+    expect(body.data.items[0]).toMatchObject({
+      status: "queued",
+      coverage: { category_id: 1, regency_code: "3201" },
+    });
+    expect(body.data.summary.categories).toEqual([
+      { id: 1, slug: "fast-category", name: "Kategori Cepat", count: 1 },
+      { id: 2, slug: "stable-category", name: "Kategori Stabil", count: 1 },
+    ]);
+  });
+
+  it("rejects a request cursor used with different filters", async () => {
+    const user = await db.select({ id: users.id }).from(users)
+      .where(eq(users.email, "approved@example.test")).get();
+    if (!user) throw new Error("Akun fixture tidak ditemukan.");
+    const rows = await db.insert(coverage).values([
+      {
+        categoryId: 1,
+        regionCode: "3201010",
+        regencyCode: "3201",
+        status: "queued",
+      },
+      {
+        categoryId: 2,
+        regionCode: "3201020",
+        regencyCode: "3201",
+        status: "queued",
+      },
+    ]).returning({ id: coverage.id }).all();
+    if (rows.length !== 2) throw new Error("Coverage fixture gagal dibuat.");
+    await db.insert(jobs).values([
+      { type: "scrape", coverageId: rows[0]!.id, status: "queued", requestedBy: user.id, createdAt: now - 2 },
+      { type: "scrape", coverageId: rows[1]!.id, status: "queued", requestedBy: user.id, createdAt: now - 1 },
+    ]);
+
+    const first = await app.request(
+      "/api/requests?status=queued&limit=1",
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    const firstBody = await first.json() as { data: { next_cursor: string | null } };
+    expect(firstBody.data.next_cursor).toEqual(expect.any(String));
+
+    const mismatched = await app.request(
+      `/api/requests?status=failed&limit=1&cursor=${encodeURIComponent(firstBody.data.next_cursor!)}`,
+      { headers: sessionHeaders(approvedToken) },
+      testEnvironment(),
+    );
+    expect(mismatched.status).toBe(400);
+    expect(await mismatched.json()).toMatchObject({ ok: false, error: "Cursor request tidak valid." });
+  });
+
   it("returns 400 when regency_code has no child district", async () => {
-    // Region level 2 tanpa child
     await db.insert(regions).values({
       code: "9901",
       level: 2,

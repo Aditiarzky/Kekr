@@ -4,7 +4,10 @@ import { HTTPException } from "hono/http-exception";
 import type { MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { createDatabase } from "../db/index.js";
-import { postRequestController, getRequestsController } from "../controllers/request.controller.js";
+import {
+  postRequestController,
+  getRequestsController,
+} from "../controllers/request.controller.js";
 import {
   requireApprovedAccount,
   requireSession,
@@ -53,18 +56,24 @@ const requestBodySchema = z
     message: "Gunakan region_code atau regency_code, bukan keduanya.",
   });
 
-const requestListQuerySchema = z.object({
-  cursor: z.string().trim().min(1).max(512).optional(),
-  limit: z.coerce.number().int().min(1).max(50).optional(),
-  status: z.enum(["queued", "running", "done", "failed", "cancelled"]).optional(),
-  region_code: z.string().trim().min(1).max(32).optional(),
-  category_id: z.coerce.number().int().positive().optional(),
-}).strict();
+const requestListQuerySchema = z
+  .object({
+    cursor: z.string().trim().min(1).max(512).optional(),
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+    status: z.enum(["queued", "running", "done", "failed"]).optional(),
+    region_code: z.string().trim().min(1).max(32).optional(),
+    category_id: z.coerce.number().int().positive().optional(),
+  })
+  .strict();
 
 requestRoutes.get(
   "/",
   zValidator("query", requestListQuerySchema, (result, c) => {
-    if (!result.success) return c.json({ ok: false, error: "Parameter daftar request tidak valid." }, 400);
+    if (!result.success)
+      return c.json(
+        { ok: false, error: "Parameter daftar request tidak valid." },
+        400,
+      );
   }),
   (c) => getRequestsController(c, c.req.valid("query")),
 );

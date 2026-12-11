@@ -12,10 +12,39 @@ import {
 } from "../db/schema.js";
 
 export type RequestListFilters = {
-  status?: "queued" | "running" | "done" | "failed" | "cancelled";
+  status?: "queued" | "running" | "done" | "failed";
   regionCode?: string;
   categoryId?: number;
 };
+
+export function findUserRequestCounts(db: Database, userId: number) {
+  return db.select({
+    total: sql<number>`COUNT(*)`,
+    queued: sql<number>`COALESCE(SUM(CASE WHEN ${jobs.status} = 'queued' THEN 1 ELSE 0 END), 0)`,
+    running: sql<number>`COALESCE(SUM(CASE WHEN ${jobs.status} = 'running' THEN 1 ELSE 0 END), 0)`,
+    done: sql<number>`COALESCE(SUM(CASE WHEN ${jobs.status} = 'done' THEN 1 ELSE 0 END), 0)`,
+    failed: sql<number>`COALESCE(SUM(CASE WHEN ${jobs.status} = 'failed' THEN 1 ELSE 0 END), 0)`,
+  })
+    .from(jobs)
+    .where(and(eq(jobs.requestedBy, userId), eq(jobs.type, "scrape")))
+    .get();
+}
+
+export function findUserRequestCategories(db: Database, userId: number) {
+  return db.select({
+    id: categories.id,
+    slug: categories.slug,
+    name: categories.name,
+    count: sql<number>`COUNT(*)`,
+  })
+    .from(jobs)
+    .innerJoin(coverage, eq(coverage.id, jobs.coverageId))
+    .innerJoin(categories, eq(categories.id, coverage.categoryId))
+    .where(and(eq(jobs.requestedBy, userId), eq(jobs.type, "scrape")))
+    .groupBy(categories.id, categories.slug, categories.name)
+    .orderBy(desc(sql`COUNT(*)`), asc(categories.name), asc(categories.id))
+    .all();
+}
 
 export function findUserRequestedJobs(
   db: Database,

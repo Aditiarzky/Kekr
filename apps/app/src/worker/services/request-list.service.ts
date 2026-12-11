@@ -1,6 +1,14 @@
 import { HTTPException } from "hono/http-exception";
 import type { Database } from "../db/index.js";
-import { findUserRequestedJobs, type RequestListFilters } from "../models/request.repository.js";
+import {
+  countUsageInPeriod,
+  findUserRequestCategories,
+  findUserRequestCounts,
+  findUserRequestedJobs,
+  getSetting,
+  getUserMonthlyRequestQuota,
+  type RequestListFilters,
+} from "../models/request.repository.js";
 import { decodeCursor, encodeCursor } from "../util/cursor.js";
 
 const MAX_LIMIT = 50;
@@ -16,6 +24,7 @@ type RequestCursor = {
 export async function listUserRequests(
   db: Database,
   userId: number,
+  userRole: "user" | "admin",
   query: {
     cursor?: string;
     limit?: number;
@@ -35,7 +44,42 @@ export async function listUserRequests(
     categoryId: query.category_id,
   };
   const cursor = query.cursor ? decodeRequestCursor(query.cursor, filters) : null;
-  const rows = await findUserRequestedJobs(db, userId, filters, cursor, limit);
+  const period = new Date().toISOString().slice(0, 7);
+  const [rows, counts, requestCategories, used, configuredLimit, userLimit] = await Promise.all([
+    findUserRequestedJobs(db, userId, filters, cursor, limit),
+    findUserRequestCounts(db, userId),
+    findUserRequestCategories(db, userId),
+    countUsageInPeriod(db, userId, "data_request", period),
+    getSetting(db, "quota.data_request.monthly"),
+    getUserMonthlyRequestQuota(db, userId),
+  ]);
+  const configuredQuota = Number(configuredLimit);
+  const fallbackQuota = Number.isSafeInteger(configuredQuota) && configuredQuota >= 0
+    ? configuredQuota
+    : 10;
+  const quotaLimit = userRole === "admin" ? null : userLimit ?? fallbackQuota;
+  const summary = {
+    period,
+    quota: {
+      limit: quotaLimit,
+      used,
+      remaining: quotaLimit === null ? null : Math.max(0, quotaLimit - used),
+      unlimited: userRole === "admin",
+    },
+    counts: {
+      total: Number(counts?.total ?? 0),
+      queued: Number(counts?.queued ?? 0),
+      running: Number(counts?.running ?? 0),
+      done: Number(counts?.done ?? 0),
+      failed: Number(counts?.failed ?? 0),
+    },
+    categories: requestCategories.map((category) => ({
+      id: category.id,
+      slug: category.slug,
+      name: category.name,
+      count: Number(category.count),
+    })),
+  };
   const hasNextPage = rows.length > limit;
   const items = hasNextPage ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1];
@@ -70,6 +114,7 @@ export async function listUserRequests(
         })
       : null,
     has_next_page: hasNextPage,
+    summary,
   };
 }
 
