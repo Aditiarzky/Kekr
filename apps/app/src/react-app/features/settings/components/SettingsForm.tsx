@@ -7,6 +7,10 @@ import {
   SettingsGroupSection,
   type SettingGroup,
 } from "./SettingsGroupSection.js";
+import {
+  useTransientMutationFeedback,
+  useTransientState,
+} from "../../../hooks/useTransientFeedback.js";
 
 const GROUPS: SettingGroup[] = [
   {
@@ -122,7 +126,8 @@ export function SettingsForm() {
   const updateSettings = useUpdateSettings({});
   const [values, setValues] = useState<Values>({});
   const [confirmSave, setConfirmSave] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useTransientState(false, 4000);
+  useTransientMutationFeedback(updateSettings);
 
   useEffect(() => {
     if (!isLoading && !isError) {
@@ -133,6 +138,12 @@ export function SettingsForm() {
       );
     }
   }, [settings, isLoading, isError]);
+
+  useEffect(() => {
+    if (!updateSettings.isError) return;
+    const timeout = window.setTimeout(() => setConfirmSave(false), 7000);
+    return () => window.clearTimeout(timeout);
+  }, [updateSettings.isError]);
 
   const changedValues = useMemo(() => {
     const current = new Map(

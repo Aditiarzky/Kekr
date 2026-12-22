@@ -4,6 +4,7 @@ import { Button } from "../../../components/ui/button.js";
 import { useAdminReviewUser } from "../hooks/useUsers.js";
 import type { AdminReviewPayload, UserItem } from "../types/users.js";
 import { formatDateTime } from "../utils/users-formatters.js";
+import { useTransientMutationFeedback } from "../../../hooks/useTransientFeedback.js";
 
 const REVIEW_ACTIONS: {
   label: string;
@@ -34,6 +35,7 @@ export function UserReviewSection({ user }: { user: UserItem }) {
     AdminReviewPayload["decision"] | null
   >(null);
   const reviewMutation = useAdminReviewUser({});
+  useTransientMutationFeedback(reviewMutation);
 
   const handleReview = () => {
     if (!confirmDecision) return;

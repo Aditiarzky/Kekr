@@ -20,6 +20,7 @@ import {
 } from "../components/ui/combobox.js";
 import { Button } from "../components/ui/button.js";
 import type { RequestListQuery, RequestStatus } from "../features/requests/types/requests.js";
+import { useTransientMutationFeedback } from "../hooks/useTransientFeedback.js";
 
 const statusLabels: Record<RequestStatus, string> = {
   queued: "Menunggu",
@@ -131,6 +132,8 @@ export function RequestsPage() {
   const categories = useRequestCategories(debouncedCategorySearch);
   const createCategory = useCreateRequestCategory();
   const createRequest = useCreateRequest();
+  useTransientMutationFeedback(createRequest);
+  useTransientMutationFeedback(createCategory);
   const requestQuery: RequestListQuery = useMemo(() => ({
     status,
     region_code: regionFilter || undefined,

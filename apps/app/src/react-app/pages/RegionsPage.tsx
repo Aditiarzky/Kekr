@@ -13,6 +13,10 @@ import {
 } from "../features/regions/components/RegionSelectorSection.js";
 import { MonitoredRegionsSection } from "../features/regions/components/MonitoredRegionsSection.js";
 import { LocationSuggestionDialog } from "../features/regions/components/LocationSuggestionDialog.js";
+import {
+  useTransientMutationFeedback,
+  useTransientState,
+} from "../hooks/useTransientFeedback.js";
 
 export function RegionsPage() {
   const state = useMonitoredRegions();
@@ -20,7 +24,11 @@ export function RegionsPage() {
   const [activeRegionCode, setActiveRegionCode] = useState("");
   const [suggestion, setSuggestion] = useState<{ code: string; name: string } | null>(null);
   const [showSuggestionConfirmation, setShowSuggestionConfirmation] = useState(false);
-  const [geoError, setGeoError] = useState<string | null>(null);
+  const [geoError, setGeoError] = useTransientState<string | null>(null, 7000);
+
+  useTransientMutationFeedback(state.add);
+  useTransientMutationFeedback(state.setDefault);
+  useTransientMutationFeedback(state.remove);
 
   const regionsQuery = useQuery({
     queryKey: ["catalog", "regions", "level-2"],

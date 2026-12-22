@@ -8,6 +8,7 @@ import {
 import { Button } from "../../../components/ui/button.js";
 import { useChangeAdminUserRole } from "../hooks/useUsers.js";
 import type { AdminUserRolePayload, UserItem } from "../types/users.js";
+import { useTransientMutationFeedback } from "../../../hooks/useTransientFeedback.js";
 
 const ROLE_OPTIONS: {
   value: AdminUserRolePayload["role"];
@@ -29,6 +30,7 @@ export function UserRoleControl({
   >(null);
   const [open, setOpen] = useState(false);
   const roleMutation = useChangeAdminUserRole({});
+  useTransientMutationFeedback(roleMutation);
   const isCurrentAccount = currentAccountId === user.id;
   const selectedRole = pendingRole ?? user.role;
 
