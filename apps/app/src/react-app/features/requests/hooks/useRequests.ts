@@ -23,6 +23,7 @@ export function useRequestLists(params: RequestListQuery = {}) {
     hasNextPage: query.data?.pages.some((page) => page.hasNextPage),
     fetchNextPage: query.fetchNextPage,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     error: query.error,
     refetch: query.refetch,

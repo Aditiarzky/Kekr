@@ -1,6 +1,9 @@
 import { and, asc, eq, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import type { Database, DatabaseSession } from "../db/index.js";
 import { regions, userMonitoredRegions } from "../db/schema.js";
+
+const parentRegions = alias(regions, "parent_regions");
 
 export const MAX_MONITORED_REGIONS = 15;
 
@@ -10,11 +13,15 @@ export function findMonitoredRegions(db: Database, userId: number) {
       code: regions.code,
       name: regions.name,
       kind: regions.kind,
+      level: regions.level,
+      parent_code: regions.parentCode,
+      parent_name: parentRegions.name,
       is_default: userMonitoredRegions.isDefault,
       created_at: userMonitoredRegions.createdAt,
     })
     .from(userMonitoredRegions)
     .innerJoin(regions, eq(regions.code, userMonitoredRegions.regionCode))
+    .leftJoin(parentRegions, eq(parentRegions.code, regions.parentCode))
     .where(eq(userMonitoredRegions.userId, userId))
     .orderBy(sql`${userMonitoredRegions.isDefault} DESC`, asc(userMonitoredRegions.createdAt), asc(regions.code))
     .all();

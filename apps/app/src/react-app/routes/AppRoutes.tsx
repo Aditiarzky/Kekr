@@ -7,6 +7,7 @@ import { LoginPage } from "../pages/LoginPage.js";
 import { UsersPage } from "../pages/UsersPage.js";
 import { SettingsPage } from "../pages/SettingsPage.js";
 import { RegionsPage } from "../pages/RegionsPage.js";
+import { RequestsPage } from "../pages/RequestsPage.js";
 
 export function AppRoutes() {
   return (
@@ -48,6 +49,7 @@ export function AppRoutes() {
             }
           />
           <Route path="regions" element={<RegionsPage />} />
+          <Route path="requests" element={<RequestsPage />} />
           <Route path="*" element={<Navigate to="/dash" replace />} />
         </Route>
       </Route>

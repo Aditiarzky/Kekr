@@ -4,6 +4,7 @@ import {
   getCoverage,
   getRegions,
 } from "../services/catalog.service.js";
+import { createUserCategory } from "../services/category.service.js";
 import type { AppEnv } from "../types.js";
 
 export async function getRegionsController(
@@ -36,6 +37,18 @@ export async function getCategoriesController(
 ) {
   const categories = await getCategories(c.get("db"), query.q);
   return c.json({ ok: true, data: categories });
+}
+
+export async function postCategoryController(
+  c: Context<AppEnv>,
+  input: { name: string },
+) {
+  const category = await createUserCategory(
+    c.get("db"),
+    c.env.OPENAI_API_KEY,
+    input,
+  );
+  return c.json({ ok: true, data: category }, 201);
 }
 
 export async function getCoverageController(

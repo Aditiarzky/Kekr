@@ -115,9 +115,9 @@ Setelah mendapatkan URL dan token di Turso Web, simpan nilai itu sesuai proses p
 
 | Lokasi | Pemakai | Nilai |
 |---|---|---|
-| `apps/app/.dev.vars` | Worker saat development lokal | Database dan OAuth: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET`, `ADMIN_EMAIL` |
+| `apps/app/.dev.vars` | Worker saat development lokal | Database, OAuth, dan moderasi kategori: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET`, `ADMIN_EMAIL`, `OPENAI_API_KEY` |
 | `apps/app/.env` | Drizzle Kit (generate/migrate) | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` |
-| Cloudflare Worker bindings/secrets | Worker setelah deploy | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET`, `ADMIN_EMAIL` |
+| Cloudflare Worker bindings/secrets | Worker setelah deploy | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET`, `ADMIN_EMAIL`, `OPENAI_API_KEY` |
 | `apps/app/wrangler.jsonc` | Binding rate limit lokal dan deploy | `OAUTH_RATE_LIMITER` (binding non-secret; tidak ditaruh di `.dev.vars`) |
 | `apps/runner/.env` | Runner lokal (belum berfungsi karena adapter scraper belum ada) | `API_BASE_URL`, `RUNNER_ID`, `RUNNER_TOKEN`, `SCRAPER_MODE`, `JOB_POLL_SECONDS` |
 | `.env.example` | Tidak dipakai otomatis | Template nama variabel tanpa secret nyata |
@@ -151,6 +151,7 @@ Isi `TURSO_DATABASE_URL` dan `TURSO_AUTH_TOKEN` di `apps/app/.env` dengan kreden
    GOOGLE_REDIRECT_URI=http://localhost:5173/api/auth/google/callback
    SESSION_SECRET=nilai-acak-minimal-32-byte
    ADMIN_EMAIL=alamat-email-admin
+   OPENAI_API_KEY=api-key-openai-untuk-moderasi-kategori
    ```
 
    Ini file untuk aplikasi/Worker lokal, **bukan** file runner. Tidak perlu tanda kutip. Hapus baris runner dari salinan template bila tidak dipakai.
@@ -201,7 +202,10 @@ pnpm --filter @umkm-radar/app exec wrangler secret put GOOGLE_CLIENT_ID
 pnpm --filter @umkm-radar/app exec wrangler secret put GOOGLE_CLIENT_SECRET
 pnpm --filter @umkm-radar/app exec wrangler secret put SESSION_SECRET
 pnpm --filter @umkm-radar/app exec wrangler secret put ADMIN_EMAIL
+pnpm --filter @umkm-radar/app exec wrangler secret put OPENAI_API_KEY
 ```
+
+`OPENAI_API_KEY` digunakan Worker untuk memanggil `omni-moderation-latest` saat kategori baru dibuat. Jika secret ini tidak tersedia atau API moderasi gagal, endpoint kategori menolak pembuatan kategori (*fail closed*). Jangan menaruh key ini di frontend, `.env` yang dibundel client, atau repository.
 
 Atur `GOOGLE_REDIRECT_URI` sebagai Worker variable melalui Cloudflare/Wrangler. Verifikasi nama Worker `umkm-digital-radar` dan URI pada konfigurasi/akun yang dipilih.
 

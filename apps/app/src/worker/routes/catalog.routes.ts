@@ -8,6 +8,7 @@ import {
   getCategoriesController,
   getCoverageController,
   getRegionsController,
+  postCategoryController,
 } from "../controllers/catalog.controller.js";
 import {
   requireApprovedAccount,
@@ -69,6 +70,10 @@ const categoriesQuerySchema = z.object({
   q: z.string().trim().min(1).max(64).optional(),
 }).strict();
 
+const categoryBodySchema = z.object({
+  name: z.string().trim().min(2).max(80),
+}).strict();
+
 catalogRoutes.get(
   "/categories",
   zValidator("query", categoriesQuerySchema, (result, c) => {
@@ -80,6 +85,16 @@ catalogRoutes.get(
     }
   }),
   (c) => getCategoriesController(c, c.req.valid("query")),
+);
+
+catalogRoutes.post(
+  "/categories",
+  zValidator("json", categoryBodySchema, (result, c) => {
+    if (!result.success) {
+      return c.json({ ok: false, error: "Nama kategori tidak valid." }, 400);
+    }
+  }),
+  (c) => postCategoryController(c, c.req.valid("json")),
 );
 
 catalogRoutes.get(

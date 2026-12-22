@@ -2,9 +2,48 @@ import { api } from "../../../lib/api";
 import {
   ListRequestsUserItem,
   ListRequestsUserResponse,
+  RequestCategory,
   RequestListQuery,
   RequestPayload,
+  RequestRegion,
 } from "../types/requests";
+
+type CatalogResponse<T> = { ok: boolean; data: T };
+
+export function listRequestCategories(query = "") {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  return api.get<CatalogResponse<RequestCategory[]>>(`/api/categories?${params.toString()}`)
+    .then((response) => response.data);
+}
+
+export function createRequestCategory(name: string) {
+  return api.post<CatalogResponse<RequestCategory>>("/api/categories", { name })
+    .then((response) => response.data);
+}
+
+export function listRequestRegions(parent?: string) {
+  return api.get<CatalogResponse<RequestRegion[]>>("/api/regions", {
+    parent,
+    level: parent ? undefined : "1",
+  }).then((response) => response.data);
+}
+
+export function getRequestCoverage(categoryId: number, regionCode: string) {
+  return api.get<CatalogResponse<{
+    category_id: number;
+    region_code: string;
+    region_level: number;
+    items: Array<{
+      region_code: string;
+      region_name: string;
+      status: "none" | "fresh" | "stale" | "queued" | "running" | "failed";
+      last_fetched_at: number | null;
+      result_count: number | null;
+    }>;
+  }>>("/api/coverage", { category_id: categoryId, region_code: regionCode })
+    .then((response) => response.data);
+}
 
 function mapListRequestsUserItem(item: ListRequestsUserItem) {
   return {

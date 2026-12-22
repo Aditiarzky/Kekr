@@ -6,6 +6,23 @@ export type RequestPayload = {
 
 export type RequestStatus = "queued" | "running" | "done" | "failed";
 
+export type RunnerStatus = "online" | "offline";
+
+export type RequestCategory = {
+  id: number;
+  slug: string;
+  name: string;
+  freshness_group: string;
+};
+
+export type RequestRegion = {
+  code: string;
+  name: string;
+  level: number;
+  parent_code: string | null;
+  kind: string | null;
+};
+
 export type RequestListQuery = {
   cursor?: string;
   limit?: number;

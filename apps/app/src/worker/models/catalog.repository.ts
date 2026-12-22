@@ -115,6 +115,33 @@ export function searchCategoriesBySlug(db: Database, slug: string) {
     .get();
 }
 
+export function findCategoryBySlug(db: Database, slug: string) {
+  return db.select({
+    id: categories.id,
+    slug: categories.slug,
+    name: categories.name,
+    isActive: categories.isActive,
+  }).from(categories)
+    .where(eq(categories.slug, slug))
+    .get();
+}
+
+export function createCategory(
+  db: Database,
+  input: { slug: string; name: string; queryTemplate: string },
+) {
+  return db.insert(categories).values({
+    slug: input.slug,
+    name: input.name,
+    queryTemplate: input.queryTemplate,
+  }).returning({
+    id: categories.id,
+    slug: categories.slug,
+    name: categories.name,
+    freshness_group: categories.freshnessGroup,
+  }).get();
+}
+
 export function findActiveCategoryById(db: Database, id: number) {
   return db.select({
     id: categories.id,

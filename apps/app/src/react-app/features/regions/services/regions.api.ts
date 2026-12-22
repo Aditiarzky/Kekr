@@ -4,6 +4,9 @@ export type MonitoredRegion = {
   code: string;
   name: string;
   kind: string | null;
+  level: number;
+  parent_code: string | null;
+  parent_name: string | null;
   is_default: number;
   created_at: number;
 };

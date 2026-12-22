@@ -7,6 +7,7 @@ export type Bindings = {
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_REDIRECT_URI?: string;
   SESSION_SECRET?: string;
+  OPENAI_API_KEY?: string;
   ADMIN_EMAIL?: string;
   OAUTH_RATE_LIMITER?: RateLimit;
   ASSETS: Fetcher;
