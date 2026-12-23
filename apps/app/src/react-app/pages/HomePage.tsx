@@ -6,7 +6,7 @@ export function HomePage() {
       <main className="flex min-h-[60vh] items-center justify-center">
         <section
           aria-labelledby="dashboard-placeholder-title"
-          className="w-full max-w-xl rounded-xl border border-dashed border-radar-border bg-radar-surface px-6 py-16 text-center sm:px-10"
+          className="w-full max-w-xl border border-dashed border-radar-border bg-radar-surface px-6 py-16 text-center sm:px-10"
         >
           <h1
             id="dashboard-placeholder-title"

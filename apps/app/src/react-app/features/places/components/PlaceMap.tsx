@@ -1,10 +1,11 @@
+import { Button } from "../../../components/ui/button.js";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 import { TbFocus2, TbMinus, TbPlus } from "react-icons/tb";
 import type { DigitalTier, PlaceItem } from "../types/places.js";
 import { formatRating, hasCoordinates, tierLabel, WEBSITE_LABELS } from "../utils/format.js";
-import { controlClass } from "./Tag.js";
+
 
 // Tingkat dibedakan lewat tepi pin, bukan warna saja.
 const TIER_BORDER: Record<DigitalTier, string> = {
@@ -20,7 +21,7 @@ function pinIcon(label: string, border: string, selected: boolean) {
     className: "",
     iconSize: [30, 30],
     iconAnchor: [15, 15],
-    html: `<span style="display:flex;width:30px;height:30px;align-items:center;justify-content:center;border-radius:50%;border:${border} #2f2324;background:#fffdfb;color:#2f2324;font:600 12px sans-serif;${selected ? "box-shadow:0 0 0 2px #fffdfb,0 0 0 5px #3d1014;" : ""}">${label}</span>`,
+    html: `<span style="display:flex;width:30px;height:30px;align-items:center;justify-content:center;border:${border} #2f2324;background:#fffdfb;color:#2f2324;font:600 12px sans-serif;${selected ? "box-shadow:0 0 0 2px #fffdfb,0 0 0 5px #3d1014;" : ""}">${label}</span>`,
   });
 }
 
@@ -157,24 +158,24 @@ export function PlaceMap({
   return (
     <section className={`relative isolate bg-radar-soft ${className}`} aria-label="Peta usaha">
       <div ref={container} className="absolute inset-0 text-[#2f2324]" />
-      <p className="absolute left-3 top-3 z-[500] border border-radar-border bg-radar-surface px-3 py-2 text-xs font-medium text-radar-ink">
+      <p className="absolute bottom-7 left-3 z-[500] sm:bottom-auto sm:top-3 border border-radar-border bg-radar-surface px-3 py-2 text-xs font-medium text-radar-ink">
         {located.length} usaha di peta
       </p>
       <div className="absolute right-3 top-3 z-[500] flex">
-        <button type="button" className={`${controlClass} min-w-11`} aria-label="Perbesar" onClick={() => map.current?.zoomIn()}>
+        <Button variant="outline" type="button" className="bg-card max-lg:min-h-11 ` min-w-11`" aria-label="Perbesar" onClick={() => map.current?.zoomIn()}>
           <TbPlus aria-hidden="true" className="mx-auto" />
-        </button>
-        <button type="button" className={`${controlClass} min-w-11`} aria-label="Perkecil" onClick={() => map.current?.zoomOut()}>
+        </Button>
+        <Button variant="outline" type="button" className="bg-card max-lg:min-h-11 ` min-w-11`" aria-label="Perkecil" onClick={() => map.current?.zoomOut()}>
           <TbMinus aria-hidden="true" className="mx-auto" />
-        </button>
-        <button type="button" className={`${controlClass} inline-flex items-center gap-1`} onClick={fit}>
+        </Button>
+        <Button variant="outline" type="button" className="bg-card max-lg:min-h-11 ` inline-flex items-center gap-1`" onClick={fit}>
           <TbFocus2 aria-hidden="true" /> Pusatkan
-        </button>
+        </Button>
       </div>
       <details className="absolute bottom-7 right-3 z-[500] max-w-64 border border-radar-border bg-radar-surface p-2 text-[11px] leading-4 text-radar-ink">
         <summary className="cursor-pointer font-medium">Arti pin</summary>
         <p className="mt-1">
-          Angka = urutan daftar. Lingkaran luar = terpilih. Tepi putus-putus = Belum terjamah, tipis = Dasar,
+          Angka = urutan daftar. Bingkai luar = terpilih. Tepi putus-putus = Belum terjamah, tipis = Dasar,
           tebal = Berkembang, ganda = Mapan.
         </p>
       </details>

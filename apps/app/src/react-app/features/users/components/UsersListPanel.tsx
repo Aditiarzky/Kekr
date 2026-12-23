@@ -29,7 +29,7 @@ function UserListSkeleton() {
           key={index}
           className="flex items-center gap-3 border border-radar-border p-3"
         >
-          <Skeleton className="size-10 rounded-full" />
+          <Skeleton className="size-10 rounded-none" />
           <div className="min-w-0 flex-1 space-y-2">
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-3 w-full" />

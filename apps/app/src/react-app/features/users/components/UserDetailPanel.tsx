@@ -39,7 +39,7 @@ export function UserDetailPanel({
       >
         {isLoading ? (
           <div className="w-full max-w-xl space-y-3">
-            <Skeleton className="h-12 w-12 rounded-full" />
+            <Skeleton className="h-12 w-12 rounded-none" />
             <Skeleton className="h-5 w-1/2" />
             <Skeleton className="h-24 w-full" />
             <Skeleton className="h-32 w-full" />

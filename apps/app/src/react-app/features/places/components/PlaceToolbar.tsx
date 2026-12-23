@@ -1,14 +1,16 @@
 import { TbDownload, TbSearch } from "react-icons/tb";
 import type { PlaceSort } from "../types/places.js";
-import { activeClass, controlClass, subtleText } from "./Tag.js";
+import { AppSelect } from "../../../components/app-select.js";
+import { Button } from "../../../components/ui/button.js";
 import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "../../../components/ui/combobox.js";
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "../../../components/ui/input-group.js";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "../../../components/ui/toggle-group.js";
 
 export type PlaceView = "list" | "split" | "map";
 
@@ -32,8 +34,19 @@ const SORTS: { value: PlaceSort; label: string }[] = [
 ];
 
 export function PlaceToolbar({
-  search, sort, view, params, activeCount, exporting, canExport,
-  onSearch, onSort, onView, onToggle, onReset, onExport,
+  search,
+  sort,
+  view,
+  params,
+  activeCount,
+  exporting,
+  canExport,
+  onSearch,
+  onSort,
+  onView,
+  onToggle,
+  onReset,
+  onExport,
 }: {
   search: string;
   sort: PlaceSort;
@@ -50,72 +63,96 @@ export function PlaceToolbar({
   onExport: () => void;
 }) {
   const sortOptions = SORTS.map((item) => item.label);
-  const selectedSort = SORTS.find((item) => item.value === sort)?.label ?? SORTS[0]?.label ?? "";
+  const selectedSort =
+    SORTS.find((item) => item.value === sort)?.label ?? SORTS[0]?.label ?? "";
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <label className="relative w-full min-w-0 md:w-auto md:flex-1">
-          <span className="sr-only">Cari usaha</span>
-          <TbSearch aria-hidden="true" className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 ${subtleText}`} />
-          <input
+        <InputGroup className="max-lg:h-11 md:w-auto md:min-w-64 md:flex-1">
+          <InputGroupAddon className="pl-3">
+            <TbSearch aria-hidden="true" />
+          </InputGroupAddon>
+          <InputGroupInput
             type="search"
+            aria-label="Cari usaha"
             value={search}
             maxLength={120}
             onChange={(event) => onSearch(event.target.value)}
             placeholder="Cari nama, alamat, atau kecamatan…"
-            className="min-h-11 w-full border border-radar-border bg-radar-surface pl-9 pr-3 text-base text-radar-ink focus-visible:outline-2 focus-visible:outline-radar-primary md:text-sm lg:min-h-9"
           />
-        </label>
-        <Combobox
-          items={sortOptions}
-          value={selectedSort}
-          onValueChange={(value: string | null) => {
-            const next = SORTS.find((item) => item.label === value);
-            if (next) onSort(next.value);
-          }}
+        </InputGroup>
+        <AppSelect
+          aria-label="Urutkan"
+          value={sort}
+          onChange={(value) => onSort(value as PlaceSort)}
+          options={SORTS}
+          className="sm:w-64"
+        />
+        <ToggleGroup
+          aria-label="Tampilan"
+          value={[view]}
+          onValueChange={(next) => next[0] && onView(next[0] as PlaceView)}
+          className="flex-1 flex-nowrap sm:flex-none"
         >
-          <ComboboxInput
-            aria-label="Urutkan"
-            placeholder="Urutkan"
-            className="w-full sm:w-56"
-          />
-          <ComboboxContent>
-            <ComboboxEmpty>Tidak ada pilihan urutan.</ComboboxEmpty>
-            <ComboboxList>
-              {(item) => (
-                <ComboboxItem key={item} value={item}>
-                  {item}
-                </ComboboxItem>
-              )}
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
-        <div className="flex flex-1 sm:flex-none" role="group" aria-label="Tampilan">
-          {([["list", "Daftar"], ["split", "Split"], ["map", "Peta"]] as const).map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={view === value} className={`${controlClass} -ml-px flex-1 first:ml-0 ${view === value ? activeClass : ""}`} onClick={() => onView(value)}>
+          {(
+            [
+              ["list", "Daftar"],
+              ["split", "Split"],
+              ["map", "Peta"],
+            ] as const
+          ).map(([value, label]) => (
+            <ToggleGroupItem key={value} value={value} className="h-10 flex-1">
               {label}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
-        <button type="button" className={controlClass} disabled={!canExport || exporting} onClick={onExport} aria-label="Ekspor CSV">
+        </ToggleGroup>
+        <Button
+          type="button"
+          variant="outline"
+          className="bg-card px-3 max-lg:min-h-11"
+          disabled={!canExport || exporting}
+          onClick={onExport}
+          aria-label="Ekspor CSV"
+        >
           <TbDownload aria-hidden="true" />
-          <span className="hidden sm:inline">{exporting ? "Menyiapkan…" : "Ekspor CSV"}</span>
-        </button>
+          <span className="hidden sm:inline">
+            {exporting ? "Menyiapkan…" : "Ekspor CSV"}
+          </span>
+        </Button>
       </div>
       {/* Satu baris yang bisa digeser di layar kecil agar hasil tidak terdorong ke bawah. */}
-      <div className="flex gap-1.5 overflow-x-auto p-0.5 md:flex-wrap md:overflow-visible" role="group" aria-label="Filter">
+      <div
+        className="flex gap-1.5 overflow-x-auto p-0.5 md:flex-wrap md:overflow-visible"
+        role="group"
+        aria-label="Filter"
+      >
         {FILTER_CHIPS.map((chip) => {
           const active = params.get(chip.key) === chip.value;
           return (
-            <button key={chip.label} type="button" aria-pressed={active} className={`${controlClass} shrink-0 rounded-full lg:min-h-8 ${active ? activeClass : ""}`} onClick={() => onToggle(chip.key, chip.value)}>
-              {chip.label}{active && <span aria-hidden="true">×</span>}
-            </button>
+            <Button
+              key={chip.label}
+              type="button"
+              size="sm"
+              variant={active ? "default" : "outline"}
+              aria-pressed={active}
+              className={`px-3 max-lg:min-h-11 ${active ? "" : "bg-card"}`}
+              onClick={() => onToggle(chip.key, chip.value)}
+            >
+              {chip.label}
+              {active && <span aria-hidden="true">×</span>}
+            </Button>
           );
         })}
         {activeCount > 0 && (
-          <button type="button" className="min-h-11 shrink-0 cursor-pointer px-2 text-xs font-medium text-radar-primary underline underline-offset-4 lg:min-h-8" onClick={onReset}>
+          <Button
+            type="button"
+            size="sm"
+            variant="link"
+            className="px-2 max-lg:min-h-11"
+            onClick={onReset}
+          >
             Reset filter ({activeCount})
-          </button>
+          </Button>
         )}
       </div>
     </div>

@@ -1,3 +1,5 @@
+import { cn } from "cn";
+import { Button, buttonVariants } from "../../../components/ui/button.js";
 import { useState, type ReactNode } from "react";
 import {
   TbCheck, TbCircleHalf2, TbCopy, TbExternalLink, TbEye, TbEyeFilled, TbFileText,
@@ -8,7 +10,7 @@ import {
   breakdownText, formatDate, formatRating, hasCoordinates, MATCH_LABELS, mapsUrl,
   safeUrl, scoreHint, tierLabel, WEBSITE_LABELS,
 } from "../utils/format.js";
-import { activeClass, controlClass, subtleText, Tag } from "./Tag.js";
+import { subtleText, Tag, linkButtonClass } from "./Tag.js";
 
 function Field({ label, children, onCopy }: { label: string; children: ReactNode; onCopy?: () => void }) {
   return (
@@ -57,16 +59,16 @@ export function PlaceDetailContent({
 
         <div className="mt-3 flex flex-wrap gap-2">
           {place.phone && (
-            <a className={`${controlClass} ${activeClass} hover:opacity-90`} href={`tel:${place.phone.replace(/[^\d+]/g, "")}`}>
+            <a className={cn(buttonVariants({ size: "sm" }), "max-lg:min-h-11")} href={`tel:${place.phone.replace(/[^\d+]/g, "")}`}>
               <TbPhone aria-hidden="true" /> Telepon
             </a>
           )}
-          <a className={controlClass} href={mapsUrl(place)} target="_blank" rel="noreferrer"><TbMap2 aria-hidden="true" /> Google Maps</a>
-          <a className={controlClass} href={`/dash/businesses/${place.id}/report`} target="_blank" rel="noreferrer"><TbFileText aria-hidden="true" /> Laporan PDF</a>
-          <button type="button" className={controlClass} disabled={watching} aria-pressed={place.is_watched} onClick={onToggleWatch}>
+          <a className={linkButtonClass} href={mapsUrl(place)} target="_blank" rel="noreferrer"><TbMap2 aria-hidden="true" /> Google Maps</a>
+          <a className={linkButtonClass} href={`/dash/businesses/${place.id}/report`} target="_blank" rel="noreferrer"><TbFileText aria-hidden="true" /> Laporan PDF</a>
+          <Button variant="outline" size="sm" type="button" className="bg-card max-lg:min-h-11 " disabled={watching} aria-pressed={place.is_watched} onClick={onToggleWatch}>
             {place.is_watched ? <TbEyeFilled aria-hidden="true" /> : <TbEye aria-hidden="true" />}
             {watching ? "Memproses…" : place.is_watched ? "Dipantau" : "Pantau"}
-          </button>
+          </Button>
         </div>
       </header>
 

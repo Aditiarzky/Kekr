@@ -17,7 +17,7 @@ export function RunnerStatusPanel() {
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="mb-3 flex size-10 items-center justify-center rounded-2xl bg-radar-blue-soft text-radar-primary">
+          <div className="mb-3 flex size-10 items-center justify-center bg-radar-blue-soft text-radar-primary">
             <DashboardIcon name="activity" />
           </div>
           <h2 id="runner-status-title" className="text-lg font-semibold text-radar-ink">
@@ -29,7 +29,7 @@ export function RunnerStatusPanel() {
           </p>
         </div>
         <button
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-radar-border px-3 text-sm font-medium text-radar-primary transition hover:bg-radar-soft disabled:cursor-wait disabled:opacity-60"
+          className="inline-flex min-h-10 items-center gap-2 border border-radar-border px-3 text-sm font-medium text-radar-primary transition hover:bg-radar-soft disabled:cursor-wait disabled:opacity-60"
           type="button"
           onClick={() => query.refetch()}
           disabled={query.isFetching}
@@ -43,17 +43,17 @@ export function RunnerStatusPanel() {
       </div>
 
       {query.isLoading && (
-        <p className="mt-5 rounded-2xl bg-radar-canvas px-4 py-3 text-sm text-radar-muted" role="status">
+        <p className="mt-5 bg-radar-canvas px-4 py-3 text-sm text-radar-muted" role="status">
           Memuat status runner…
         </p>
       )}
       {query.isError && (
-        <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-200" role="alert">
+        <div className="mt-5 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-200" role="alert">
           <p>{query.error.message || "Status runner gagal dimuat."}</p>
         </div>
       )}
       {query.data && query.data.runners.length === 0 && (
-        <p className="mt-5 rounded-2xl bg-radar-canvas px-4 py-3 text-sm text-radar-muted">
+        <p className="mt-5 bg-radar-canvas px-4 py-3 text-sm text-radar-muted">
           Belum ada runner yang terdaftar.
         </p>
       )}
@@ -62,7 +62,7 @@ export function RunnerStatusPanel() {
           {query.data.runners.map((runner) => (
             <li className="flex items-start gap-3 py-4 first:pt-0 last:pb-0" key={runner.id}>
               <span
-                className={`mt-1.5 size-2.5 shrink-0 rounded-full ${
+                className={`mt-1.5 size-2.5 shrink-0 ${
                   runner.status === "online" ? "bg-emerald-500" : "bg-radar-primary"
                 }`}
                 aria-hidden="true"
@@ -71,7 +71,7 @@ export function RunnerStatusPanel() {
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <strong className="truncate text-sm font-semibold text-radar-ink">{runner.id}</strong>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    className={`px-2 py-0.5 text-xs font-semibold ${
                       runner.status === "online"
                         ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
                         : "bg-radar-soft text-radar-primary"

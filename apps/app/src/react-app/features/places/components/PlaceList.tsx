@@ -1,8 +1,9 @@
+import { Button } from "../../../components/ui/button.js";
 import { useEffect, useRef } from "react";
 import { TbAlertTriangle, TbEye, TbEyeFilled, TbStarFilled } from "react-icons/tb";
 import type { PlaceItem } from "../types/places.js";
 import { formatRating, MATCH_LABELS, tierLabel, WEBSITE_LABELS } from "../utils/format.js";
-import { controlClass, subtleText, Tag } from "./Tag.js";
+import { subtleText, Tag } from "./Tag.js";
 
 export function Thumbnail({ place }: { place: PlaceItem }) {
   return place.thumbnail_url ? (
@@ -119,9 +120,9 @@ export function PlaceList({
         {hasNextPage && (
           <li className="p-3 text-center">
             <div ref={sentinel} />
-            <button type="button" className={controlClass} disabled={fetchingMore} onClick={onLoadMore}>
+            <Button variant="outline" type="button" className="bg-card max-lg:min-h-11 " disabled={fetchingMore} onClick={onLoadMore}>
               {fetchingMore ? "Memuat…" : "Muat lebih banyak"}
-            </button>
+            </Button>
           </li>
         )}
       </ol>

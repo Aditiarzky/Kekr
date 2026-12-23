@@ -1,6 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent, PointerEvent } from "react";
-import { TbFocus2, TbMinus, TbPlus, TbRefresh, TbSearch } from "react-icons/tb";
+import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
+import { Badge } from "../../../components/ui/badge.js";
+import { Button } from "../../../components/ui/button.js";
+import { TbFocus2, TbMinus, TbPlus, TbRefresh } from "react-icons/tb";
 
 type CatalogRegion = { code: string; name: string; kind: string | null };
 type MonitoredRegion = { code: string; name: string };
@@ -13,6 +15,10 @@ type RegionMapProps = {
   monitoredRegions: MonitoredRegion[];
   selectedCode: string;
   onSelectRegion: (region: CatalogRegion) => void;
+  /** Wilayah yang dipilih lewat pencarian atau daftar; peta diarahkan ke sana. */
+  focus: { code: string; key: number } | null;
+  header: ReactNode;
+  action: ReactNode;
 };
 
 type Box = [number, number, number, number]; // minX, minY, maxX, maxY
@@ -76,7 +82,7 @@ const toShape = (feature: GeoJsonFeature) => {
         box[1] = Math.min(box[1], y);
         box[2] = Math.max(box[2], x);
         box[3] = Math.max(box[3], y);
-        return `${x.toFixed(2)},${y.toFixed(2)}`;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
       });
       return `M${points.join("L")}Z`;
     })
@@ -95,24 +101,30 @@ const Shapes = memo(function Shapes({
 }) {
   return (
     <>
-      {shapes.map((s) => (
-        <path
-          key={s.key}
-          d={s.path}
-          data-key={s.key}
-          vectorEffect="non-scaling-stroke"
-          strokeWidth={s.code && s.code === selectedCode ? 2.5 : 0.8}
-          className={`stroke-radar-surface ${
-            !s.code
-              ? "fill-radar-border opacity-40"
-              : s.code === selectedCode
-                ? "cursor-pointer fill-radar-primary"
-                : monitored.has(s.code)
-                  ? "cursor-pointer fill-radar-secondary hover:opacity-75"
-                  : "cursor-pointer fill-radar-border hover:fill-radar-muted"
-          }`}
-        />
-      ))}
+      {shapes.map((s) => {
+        const isSelected = Boolean(s.code && s.code === selectedCode);
+        return (
+          <path
+            key={s.key}
+            d={s.path}
+            data-key={s.key}
+            style={{
+              strokeWidth: isSelected
+                ? "calc(2.5px / var(--map-k, 1))"
+                : "calc(0.8px / var(--map-k, 1))",
+            }}
+            className={`stroke-radar-surface ${
+              !s.code
+                ? "fill-radar-border opacity-40"
+                : isSelected
+                  ? "cursor-pointer fill-radar-primary"
+                  : monitored.has(s.code)
+                    ? "cursor-pointer fill-radar-secondary hover:opacity-75"
+                    : "cursor-pointer fill-radar-border hover:fill-radar-muted"
+            }`}
+          />
+        );
+      })}
     </>
   );
 });
@@ -125,6 +137,9 @@ export function RegionMap({
   monitoredRegions,
   selectedCode,
   onSelectRegion,
+  focus,
+  header,
+  action,
 }: RegionMapProps) {
   const [features, setFeatures] = useState<GeoJsonFeature[]>([]);
   const [status, setStatus] = useState<"loading" | "error" | "ready">(
@@ -132,24 +147,72 @@ export function RegionMap({
   );
   const [attempt, setAttempt] = useState(0);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
-  const [animate, setAnimate] = useState(false);
-  const [hover, setHover] = useState<{
-    name: string;
-    x: number;
-    y: number;
-  } | null>(null);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
 
   const frame = useRef<HTMLDivElement>(null);
+  const groupRef = useRef<SVGGElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+
+  const viewRef = useRef<View>({ x: 0, y: 0, k: 1 });
+  const sizeRef = useRef({ w: 0, h: 0 });
+  const rafRef = useRef<number | null>(null);
+  const strokeTimerRef = useRef<number | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const press = useRef({ x: 0, y: 0, key: "", moved: false });
+  const hoveredKeyRef = useRef<string>("");
+
+  const applyView = useCallback((animate: boolean) => {
+    const g = groupRef.current;
+    if (!g) return;
+
+    const commit = () => {
+      rafRef.current = null;
+      const { x, y, k } = viewRef.current;
+      g.style.transition = animate ? "transform 350ms ease" : "none";
+      g.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${k})`;
+
+      // Sinkronkan ketebalan stroke hanya setelah zoom berhenti agar GPU tetap mulus
+      if (strokeTimerRef.current !== null) {
+        window.clearTimeout(strokeTimerRef.current);
+      }
+      strokeTimerRef.current = window.setTimeout(
+        () => {
+          g.style.setProperty("--map-k", String(viewRef.current.k));
+          strokeTimerRef.current = null;
+        },
+        animate ? 360 : 120,
+      );
+    };
+
+    if (animate) {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      commit();
+    } else if (rafRef.current === null) {
+      rafRef.current = requestAnimationFrame(commit);
+    }
+  }, []);
+
+  const hideTooltip = useCallback(() => {
+    hoveredKeyRef.current = "";
+    const tip = tooltipRef.current;
+    if (tip) tip.style.opacity = "0";
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (strokeTimerRef.current !== null) {
+        window.clearTimeout(strokeTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
     setStatus("loading");
-    fetch("/data/geoBoundaries-IDN-ADM2_simplified.geojson", {
+    fetch("/data/geoBoundaries-IDN-ADM2_map-simplified.geojson", {
       signal: controller.signal,
     })
       .then((res) => {
@@ -198,60 +261,77 @@ export function RegionMap({
     () => new Set(monitoredRegions.map((r) => r.code)),
     [monitoredRegions],
   );
+  const shapeByKey = useMemo(
+    () => new Map(shapes.map((shape) => [shape.key, shape])),
+    [shapes],
+  );
   const selected = catalogRegions.find((r) => r.code === selectedCode);
 
   const fit = useCallback(
     ([x0, y0, x1, y1]: Box) => {
-      if (!size.w) return;
-      const k = Math.min(
-        60,
-        (size.w - 32) / (x1 - x0),
-        (size.h - 32) / (y1 - y0),
-      );
-      setAnimate(true);
-      setView({
+      const { w, h } = sizeRef.current;
+      if (!w) return;
+      const k = Math.min(60, (w - 32) / (x1 - x0), (h - 32) / (y1 - y0));
+      viewRef.current = {
         k,
-        x: size.w / 2 - ((x0 + x1) / 2) * k,
-        y: size.h / 2 - ((y0 + y1) / 2) * k,
-      });
+        x: w / 2 - ((x0 + x1) / 2) * k,
+        y: h / 2 - ((y0 + y1) / 2) * k,
+      };
+      applyView(true);
     },
-    [size],
+    [applyView],
   );
 
-  const fitCodes = (codes: Set<string>) => {
-    const boxes = shapes.filter((s) => codes.has(s.code)).map((s) => s.box);
-    if (!boxes.length) return;
-    fit([
-      Math.min(...boxes.map((b) => b[0])) - 3,
-      Math.min(...boxes.map((b) => b[1])) - 3,
-      Math.max(...boxes.map((b) => b[2])) + 3,
-      Math.max(...boxes.map((b) => b[3])) + 3,
-    ]);
-  };
+  const fitCodes = useCallback(
+    (codes: Set<string>) => {
+      const boxes = shapes.filter((s) => codes.has(s.code)).map((s) => s.box);
+      if (!boxes.length) return;
+      fit([
+        Math.min(...boxes.map((b) => b[0])) - 3,
+        Math.min(...boxes.map((b) => b[1])) - 3,
+        Math.max(...boxes.map((b) => b[2])) + 3,
+        Math.max(...boxes.map((b) => b[3])) + 3,
+      ]);
+    },
+    [shapes, fit],
+  );
 
-  const zoomAt = useCallback((factor: number, px: number, py: number) => {
-    setView((v) => {
+  const zoomAt = useCallback(
+    (factor: number, px: number, py: number, animate = false) => {
+      const v = viewRef.current;
       const k = Math.min(80, Math.max(0.25, v.k * factor));
       const ratio = k / v.k;
-      return { k, x: px - (px - v.x) * ratio, y: py - (py - v.y) * ratio };
-    });
-  }, []);
+      viewRef.current = {
+        k,
+        x: px - (px - v.x) * ratio,
+        y: py - (py - v.y) * ratio,
+      };
+      applyView(animate);
+    },
+    [applyView],
+  );
 
   useEffect(() => {
     const node = frame.current;
     if (!node) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setSize({ w: entry.contentRect.width, h: entry.contentRect.height }),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      const next = {
+        w: entry.contentRect.width,
+        h: entry.contentRect.height,
+      };
+      sizeRef.current = next;
+      setSize(next);
+    });
     observer.observe(node);
+
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const rect = node.getBoundingClientRect();
-      setAnimate(false);
       zoomAt(
         Math.exp(-e.deltaY * 0.0015),
         e.clientX - rect.left,
         e.clientY - rect.top,
+        false,
       );
     };
     node.addEventListener("wheel", onWheel, { passive: false });
@@ -261,7 +341,9 @@ export function RegionMap({
     };
   }, [zoomAt]);
 
-  useEffect(() => fit(INDONESIA), [fit]);
+  useEffect(() => {
+    if (size.w > 0) fit(INDONESIA);
+  }, [size.w, size.h, fit]);
 
   const local = (e: PointerEvent) => {
     const rect = frame.current!.getBoundingClientRect();
@@ -275,38 +357,59 @@ export function RegionMap({
     pointers.current.set(e.pointerId, p);
     const key = (e.target as Element).getAttribute("data-key") ?? "";
     press.current = { ...p, key, moved: pointers.current.size > 1 };
-    setAnimate(false);
-    setHover(null);
+    hideTooltip();
   };
 
   const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
     const p = local(e);
     const last = pointers.current.get(e.pointerId);
     if (!last) {
-      const key = (e.target as Element).getAttribute("data-key");
-      const found = key ? shapes.find((s) => s.key === key) : undefined;
-      setHover(found ? { name: found.name, ...p } : null);
+      const key = (e.target as Element).getAttribute("data-key") ?? "";
+      const tip = tooltipRef.current;
+      if (!tip) return;
+      const found = key ? shapeByKey.get(key) : undefined;
+      if (!found) {
+        if (hoveredKeyRef.current) hideTooltip();
+        return;
+      }
+      if (hoveredKeyRef.current !== key) {
+        hoveredKeyRef.current = key;
+        tip.textContent = found.name;
+      }
+      const left = Math.max(8, Math.min(p.x + 12, sizeRef.current.w - 232));
+      const top = Math.max(p.y - 36, 8);
+      tip.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      tip.style.opacity = "1";
       return;
     }
+
     const other = [...pointers.current].find(([id]) => id !== e.pointerId)?.[1];
     pointers.current.set(e.pointerId, p);
     if (other) {
       const before = Math.hypot(last.x - other.x, last.y - other.y);
       const after = Math.hypot(p.x - other.x, p.y - other.y);
-      if (before > 0)
-        zoomAt(after / before, (p.x + other.x) / 2, (p.y + other.y) / 2);
+      if (before > 0) {
+        zoomAt(after / before, (p.x + other.x) / 2, (p.y + other.y) / 2, false);
+      }
       return;
     }
-    if (Math.hypot(p.x - press.current.x, p.y - press.current.y) > 6)
+    if (Math.hypot(p.x - press.current.x, p.y - press.current.y) > 6) {
       press.current.moved = true;
-    if (press.current.moved)
-      setView((v) => ({ ...v, x: v.x + p.x - last.x, y: v.y + p.y - last.y }));
+    }
+    if (press.current.moved) {
+      viewRef.current = {
+        ...viewRef.current,
+        x: viewRef.current.x + p.x - last.x,
+        y: viewRef.current.y + p.y - last.y,
+      };
+      applyView(false);
+    }
   };
 
   const onPointerEnd = (e: PointerEvent<SVGSVGElement>) => {
     const wasDown = pointers.current.delete(e.pointerId);
     if (!wasDown || e.type === "pointercancel" || press.current.moved) return;
-    const code = shapes.find((s) => s.key === press.current.key)?.code;
+    const code = shapeByKey.get(press.current.key)?.code;
     const region = catalogRegions.find((r) => r.code === code);
     if (region) onSelectRegion(region);
   };
@@ -319,99 +422,45 @@ export function RegionMap({
       ArrowDown: [0, -60],
     };
     if (pan[e.key]) {
-      setView((v) => ({
-        ...v,
-        x: v.x + pan[e.key][0],
-        y: v.y + pan[e.key][1],
-      }));
-    } else if (e.key === "+" || e.key === "=")
-      zoomAt(1.4, size.w / 2, size.h / 2);
-    else if (e.key === "-") zoomAt(1 / 1.4, size.w / 2, size.h / 2);
-    else return;
+      viewRef.current = {
+        ...viewRef.current,
+        x: viewRef.current.x + pan[e.key][0],
+        y: viewRef.current.y + pan[e.key][1],
+      };
+      applyView(false);
+    } else if (e.key === "+" || e.key === "=") {
+      zoomAt(1.4, sizeRef.current.w / 2, sizeRef.current.h / 2, true);
+    } else if (e.key === "-") {
+      zoomAt(1 / 1.4, sizeRef.current.w / 2, sizeRef.current.h / 2, true);
+    } else {
+      return;
+    }
     e.preventDefault();
   };
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q
-      ? catalogRegions
-          .filter((r) => r.name.toLowerCase().includes(q))
-          .slice(0, 8)
-      : [];
-  }, [query, catalogRegions]);
-
-  const choose = (region: CatalogRegion) => {
-    setQuery("");
-    onSelectRegion(region);
-    fitCodes(new Set([region.code]));
-  };
-
-  const onSearchKey = (e: KeyboardEvent) => {
-    if (e.key === "ArrowDown")
-      setActive((i) => Math.min(i + 1, results.length - 1));
-    else if (e.key === "ArrowUp") setActive((i) => Math.max(i - 1, 0));
-    else if (e.key === "Enter" && results[active]) choose(results[active]);
-    else if (e.key === "Escape") setQuery("");
-    else return;
-    e.preventDefault();
-  };
+  useEffect(() => {
+    if (focus && status === "ready") fitCodes(new Set([focus.code]));
+  }, [focus, status, fitCodes]);
 
   return (
     <section
       className="w-full min-w-0 max-w-full overflow-hidden border border-radar-border bg-radar-surface"
       aria-label="Peta wilayah pantauan"
     >
-      <div className="space-y-3 border-b border-radar-border p-3 sm:p-4">
-        <div className="relative">
-          <TbSearch
-            aria-hidden="true"
-            className="absolute left-3 top-3.5 text-radar-muted"
-          />
-          <input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setActive(0);
-            }}
-            onKeyDown={onSearchKey}
-            placeholder="Cari kabupaten atau kota"
-            aria-label="Cari kabupaten atau kota"
-            className="h-11 w-full border border-radar-border bg-radar-canvas pl-9 pr-3 text-base text-radar-ink outline-none focus:border-radar-primary sm:text-sm"
-          />
-          {query.trim() && (
-            <ul className="absolute inset-x-0 top-full z-30 max-h-72 max-w-full overflow-x-hidden overflow-y-auto border border-radar-border bg-radar-surface shadow-lg">
-              {results.map((r, i) => (
-                <li key={r.code}>
-                  <button
-                    type="button"
-                    onClick={() => choose(r)}
-                    className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left text-sm text-radar-ink hover:bg-radar-soft ${i === active ? "bg-radar-soft" : ""}`}
-                  >
-                    {r.name}
-                    {monitored.has(r.code) && (
-                      <span className="text-xs text-radar-muted">Dipantau</span>
-                    )}
-                  </button>
-                </li>
-              ))}
-              {!results.length && (
-                <li className="p-3 text-sm text-radar-muted">
-                  Tidak ditemukan. Coba nama yang lebih pendek.
-                </li>
-              )}
-            </ul>
-          )}
-        </div>
+      <div className="space-y-2 border-b border-radar-border p-3">
+        {header}
         <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
           {AREAS.map(([label, box]) => (
-            <button
+            <Button
               key={label}
               type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0 bg-card max-lg:min-h-11"
               onClick={() => fit(box)}
-              className="h-11 shrink-0 border border-radar-border px-3 text-xs font-medium text-radar-ink hover:border-radar-primary hover:bg-radar-soft"
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -447,15 +496,15 @@ export function RegionMap({
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
-          onPointerLeave={() => setHover(null)}
+          onPointerLeave={hideTooltip}
           onKeyDown={onMapKey}
         >
           <g
+            ref={groupRef}
             className="motion-reduce:!transition-none"
             style={{
-              transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})`,
               transformOrigin: "0 0",
-              transition: animate ? "transform 350ms ease" : "none",
+              willChange: "transform",
             }}
           >
             <Shapes
@@ -471,10 +520,9 @@ export function RegionMap({
             type="button"
             className={buttonClass}
             aria-label="Perbesar"
-            onClick={() => {
-              setAnimate(true);
-              zoomAt(1.6, size.w / 2, size.h / 2);
-            }}
+            onClick={() =>
+              zoomAt(1.6, sizeRef.current.w / 2, sizeRef.current.h / 2, true)
+            }
           >
             <TbPlus aria-hidden="true" />
           </button>
@@ -482,10 +530,14 @@ export function RegionMap({
             type="button"
             className={buttonClass}
             aria-label="Perkecil"
-            onClick={() => {
-              setAnimate(true);
-              zoomAt(1 / 1.6, size.w / 2, size.h / 2);
-            }}
+            onClick={() =>
+              zoomAt(
+                1 / 1.6,
+                sizeRef.current.w / 2,
+                sizeRef.current.h / 2,
+                true,
+              )
+            }
           >
             <TbMinus aria-hidden="true" />
           </button>
@@ -511,43 +563,36 @@ export function RegionMap({
           )}
         </div>
 
-        {hover && (
-          <div
-            className="pointer-events-none absolute z-20 max-w-56 border border-radar-border bg-radar-surface px-2.5 py-1.5 text-xs font-semibold text-radar-ink shadow-lg"
-            style={{
-              left: Math.max(8, Math.min(hover.x + 12, size.w - 232)),
-              top: Math.max(hover.y - 36, 8),
-            }}
-          >
-            {hover.name}
-          </div>
-        )}
+        <div
+          ref={tooltipRef}
+          className="pointer-events-none absolute left-0 top-0 z-20 max-w-56 border border-radar-border bg-radar-surface px-2.5 py-1.5 text-xs font-semibold text-radar-ink opacity-0 shadow-lg transition-opacity duration-75"
+        />
       </div>
 
-      {selected && (
-        <div
-          className="flex min-w-0 flex-col gap-3 border-t border-radar-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-          aria-live="polite"
-        >
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-radar-ink">
-              {selected.name}
-            </p>
-            <p className="text-xs text-radar-muted">
-              {monitored.has(selected.code)
-                ? "Sudah dipantau"
-                : "Belum dipantau"}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => fitCodes(new Set([selected.code]))}
-            className="min-h-11 w-full shrink-0 border border-radar-border px-3 text-xs text-radar-ink hover:border-radar-primary sm:w-auto"
-          >
-            Lihat di peta
-          </button>
-        </div>
-      )}
+      <div
+        className="flex min-w-0 flex-col gap-3 border-t border-radar-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        aria-live="polite"
+      >
+        {selected ? (
+          <>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold text-radar-ink">
+                {selected.name}
+              </p>
+              <Badge
+                variant={monitored.has(selected.code) ? "success" : "outline"}
+              >
+                {monitored.has(selected.code) ? "Dipantau" : "Belum dipantau"}
+              </Badge>
+            </div>
+            {action}
+          </>
+        ) : (
+          <p className="text-sm text-radar-ink/70">
+            Klik wilayah di peta atau cari namanya untuk memilih.
+          </p>
+        )}
+      </div>
 
       <div className="flex flex-wrap gap-4 border-t border-radar-border px-4 py-3 text-xs text-radar-muted">
         {[

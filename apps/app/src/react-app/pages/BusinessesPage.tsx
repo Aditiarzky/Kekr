@@ -1,3 +1,4 @@
+import { Button } from "../components/ui/button.js";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -10,7 +11,7 @@ import { PlaceList } from "../features/places/components/PlaceList.js";
 import { PlaceMap } from "../features/places/components/PlaceMap.js";
 import { PlaceScopeBar } from "../features/places/components/PlaceScopeBar.js";
 import { PlaceToolbar, type PlaceView } from "../features/places/components/PlaceToolbar.js";
-import { controlClass, subtleText } from "../features/places/components/Tag.js";
+import { subtleText } from "../features/places/components/Tag.js";
 import { useCoverageState } from "../features/places/hooks/useCoverageState.js";
 import { placeKeys, usePlaceDetail, usePlaceWatch } from "../features/places/hooks/usePlaces.js";
 import { exportPlacesCsv, listPlaces } from "../features/places/services/places.api.js";
@@ -170,7 +171,7 @@ export function BusinessesPage() {
       {detail.isError && (
         <div className="p-4" role="alert">
           <p className="text-sm text-red-800 dark:text-red-200">Detail usaha gagal dimuat.</p>
-          <button type="button" className={`${controlClass} mt-3`} onClick={() => void detail.refetch()}>Coba lagi</button>
+          <Button variant="outline" type="button" className="bg-card max-lg:min-h-11 ` mt-3`" onClick={() => void detail.refetch()}>Coba lagi</Button>
         </div>
       )}
       {detail.data && (
@@ -201,7 +202,7 @@ export function BusinessesPage() {
       return (
         <section className="border border-radar-border bg-radar-surface p-8 text-center" role="alert">
           <p className="text-sm text-red-800 dark:text-red-200">{placesQuery.error.message}</p>
-          <button type="button" className={`${controlClass} mt-3`} onClick={() => void placesQuery.refetch()}>Coba lagi</button>
+          <Button variant="outline" type="button" className="bg-card max-lg:min-h-11 ` mt-3`" onClick={() => void placesQuery.refetch()}>Coba lagi</Button>
         </section>
       );
     }
@@ -243,7 +244,7 @@ export function BusinessesPage() {
           <section className="border border-radar-border bg-radar-surface p-5" role="status">
             <p className="text-sm font-semibold text-radar-ink">Belum ada wilayah pantauan</p>
             <p className="mt-1 text-xs leading-5 text-radar-muted">Tambahkan wilayah sebelum melihat daftar usaha.</p>
-            <button type="button" className={`${controlClass} mt-3`} onClick={() => navigate("/dash/regions")}>Kelola wilayah</button>
+            <Button variant="outline" type="button" className="bg-card max-lg:min-h-11 ` mt-3`" onClick={() => navigate("/dash/regions")}>Kelola wilayah</Button>
           </section>
         ) : (
           <>

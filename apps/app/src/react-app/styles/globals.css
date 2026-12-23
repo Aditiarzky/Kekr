@@ -319,7 +319,7 @@
   --chart-3: #7d6466;
   --chart-4: #c28d91;
   --chart-5: #5b7c9f;
-  --radius: 0.625rem;
+  --radius: 0rem;
   --sidebar: var(--color-radar-surface);
   --sidebar-foreground: var(--color-radar-ink);
   --sidebar-primary: var(--color-radar-primary);
@@ -454,4 +454,12 @@
   ::view-transition-new(.users-detail-update) {
     animation-duration: 1ms;
   }
+}
+
+/* Sudut tajam juga untuk elemen bawaan Leaflet. */
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip,
+.leaflet-container .leaflet-bar,
+.leaflet-container .leaflet-control-attribution {
+  border-radius: 0;
 }

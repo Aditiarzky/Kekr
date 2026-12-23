@@ -1,6 +1,7 @@
+import { Button } from "../../../components/ui/button.js";
 import { TbMap } from "react-icons/tb";
 import { Link } from "react-router-dom";
-import { controlClass, activeClass } from "./Tag.js";
+
 import type { CoverageState } from "../hooks/useCoverageState.js";
 
 export function DataRequestPanel({
@@ -39,9 +40,9 @@ export function DataRequestPanel({
       )}
 
       {status !== "fresh" && (
-        <button
+        <Button variant="default"
           type="button"
-          className={`${controlClass} ${activeClass} mt-4`}
+          className="max-lg:min-h-11 `  mt-4`"
           disabled={busy || request.isPending || Boolean(exhausted)}
           onClick={coverage.send}
         >
@@ -49,7 +50,7 @@ export function DataRequestPanel({
             : busy ? `Permintaan sudah ada${jobId ? ` (#${jobId})` : ""} · ${status === "running" ? "Running" : "Queued"}`
             : status === "failed" ? "Coba lagi"
             : `Minta data sekarang${cost > 1 ? ` (${cost} kuota)` : ""}`}
-        </button>
+        </Button>
       )}
 
       {exhausted && (

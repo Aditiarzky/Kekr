@@ -1,103 +1,97 @@
+import { useState } from "react";
 import { TbStar, TbTrash } from "react-icons/tb";
+import { Badge } from "../../../components/ui/badge.js";
 import { Button } from "../../../components/ui/button.js";
-import type { MonitoredRegion } from "../services/regions.api.js";
+import { Card, CardHeader, CardTitle } from "../../../components/ui/card.js";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../../components/ui/dialog.js";
+import { Skeleton } from "../../../components/ui/skeleton.js";
 import type { useMonitoredRegions } from "../hooks/useMonitoredRegions.js";
+import type { MonitoredRegion } from "../services/regions.api.js";
 
 export function MonitoredRegionsSection({
-  state,
-  items,
-  activeRegionCode,
-  onSelect,
-  onRemoveSelection,
+  state, items, activeRegionCode, onSelect, onRemoved,
 }: {
   state: ReturnType<typeof useMonitoredRegions>;
   items: MonitoredRegion[];
   activeRegionCode: string;
   onSelect: (region: MonitoredRegion) => void;
-  onRemoveSelection: (code: string) => void;
+  onRemoved: (code: string) => void;
 }) {
+  const [removing, setRemoving] = useState<MonitoredRegion | null>(null);
+
   return (
-    <section className="border border-radar-border bg-radar-surface" aria-labelledby="monitored-list-title">
-      <div className="flex min-h-11 items-center justify-between border-b border-radar-border px-4 py-3">
-        <h2 id="monitored-list-title" className="text-sm font-semibold text-radar-ink">
-          Wilayah saya
-        </h2>
-        <span className="text-xs tabular-nums text-radar-muted">
-          {items.length}/{state.max}
-        </span>
+    <Card aria-label="Wilayah saya">
+      <CardHeader>
+        <CardTitle>Wilayah saya</CardTitle>
+        <span className="text-xs tabular-nums text-radar-ink/70">{items.length} dari {state.max} slot</span>
+      </CardHeader>
+      <div className="h-1 bg-muted" aria-hidden="true">
+        <div className="h-full bg-primary" style={{ width: `${(items.length / state.max) * 100}%` }} />
       </div>
 
       {state.query.isLoading && (
-        <p className="p-4 text-sm text-radar-muted" role="status">Memuat wilayah…</p>
+        <div className="space-y-3 p-4" role="status" aria-label="Memuat wilayah">
+          <Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" />
+        </div>
       )}
       {state.query.isError && (
-        <p className="p-4 text-sm text-red-800 dark:text-red-200" role="alert">
-          Wilayah gagal dimuat.{" "}
-          <button type="button" className="min-h-11 underline" onClick={() => void state.query.refetch()}>
-            Coba lagi
-          </button>
-        </p>
+        <div className="p-4 text-sm text-red-800 dark:text-red-200" role="alert">
+          Wilayah gagal dimuat.
+          <Button type="button" variant="link" size="sm" onClick={() => void state.query.refetch()}>Coba lagi</Button>
+        </div>
       )}
-      {!state.query.isLoading && items.length === 0 && (
-        <p className="p-4 text-sm text-radar-muted">Belum ada wilayah pantauan.</p>
+      {!state.query.isLoading && !state.query.isError && items.length === 0 && (
+        <p className="p-6 text-center text-sm text-radar-ink/70">Belum ada wilayah. Pilih satu di peta untuk memulai.</p>
       )}
 
-      <ul className="divide-y divide-radar-border">
+      <ul className="max-h-[34rem] divide-y divide-border overflow-y-auto">
         {items.map((item) => (
-          <li
-            key={item.code}
-            className={`p-3 transition-colors ${
-              activeRegionCode === item.code ? "bg-radar-soft" : "hover:bg-radar-canvas"
-            }`}
-          >
+          <li key={item.code} className={`flex items-center gap-1 pr-2 ${activeRegionCode === item.code ? "bg-muted" : "hover:bg-radar-canvas"}`}>
             <button
               type="button"
-              className="min-h-11 w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-radar-primary/40"
+              className="min-h-14 min-w-0 flex-1 cursor-pointer px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-radar-primary"
               onClick={() => onSelect(item)}
             >
-              <p className="text-sm font-semibold text-radar-ink">{item.name}</p>
-              <p className="mt-0.5 text-xs text-radar-muted">
-                {item.code} · {item.kind ?? "Kabupaten/kota"}
-                {item.is_default ? " · Default" : ""}
-              </p>
+              <span className="block truncate text-sm font-semibold text-radar-ink">{item.name}</span>
+              <span className="mt-0.5 flex items-center gap-2 text-xs text-radar-ink/70">
+                {item.code}
+                {item.is_default && <Badge variant="soft">Default</Badge>}
+              </span>
             </button>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {!item.is_default ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  className="min-h-11 tracking-normal normal-case"
-                  disabled={state.setDefault.isPending}
-                  onClick={() => state.setDefault.mutate(item.code)}
-                >
-                  <TbStar aria-hidden="true" />
-                  Jadikan default
-                </Button>
-              ) : (
-                <span />
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="min-h-11 tracking-normal normal-case text-red-700 dark:text-red-300"
-                disabled={state.remove.isPending}
-                onClick={() => {
-                  if (window.confirm(`Hapus ${item.name} dari wilayah pantauan?`)) {
-                    state.remove.mutate(item.code, {
-                      onSuccess: () => onRemoveSelection(item.code),
-                    });
-                  }
-                }}
-              >
-                <TbTrash aria-hidden="true" />
-                Hapus
+            {!item.is_default && (
+              <Button type="button" variant="ghost" size="icon" className="max-lg:size-11" disabled={state.setDefault.isPending} aria-label={`Jadikan ${item.name} default`} title="Jadikan default" onClick={() => state.setDefault.mutate(item.code)}>
+                <TbStar aria-hidden="true" />
               </Button>
-            </div>
+            )}
+            <Button type="button" variant="ghost" size="icon" className="text-destructive max-lg:size-11" aria-label={`Hapus ${item.name}`} title="Hapus" onClick={() => setRemoving(item)}>
+              <TbTrash aria-hidden="true" />
+            </Button>
           </li>
         ))}
       </ul>
-    </section>
+
+      <Dialog open={Boolean(removing)} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
+        <DialogContent>
+          <div>
+            <DialogTitle>Hapus wilayah pantauan?</DialogTitle>
+            <DialogDescription>{removing?.name} akan dihapus dari daftar Anda.</DialogDescription>
+          </div>
+          {state.remove.error && <p className="text-xs text-red-800 dark:text-red-200" role="alert">{state.remove.error.message}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setRemoving(null)}>Batal</Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={state.remove.isPending}
+              onClick={() => removing && state.remove.mutate(removing.code, {
+                onSuccess: () => { onRemoved(removing.code); setRemoving(null); },
+              })}
+            >
+              {state.remove.isPending ? "Menghapus…" : "Hapus"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Card>
   );
 }

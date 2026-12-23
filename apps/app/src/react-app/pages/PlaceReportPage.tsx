@@ -1,5 +1,6 @@
+import { Button } from "../components/ui/button.js";
 import { useParams } from "react-router-dom";
-import { controlClass } from "../features/places/components/Tag.js";
+
 import { usePlaceDetail } from "../features/places/hooks/usePlaces.js";
 import { breakdownText, formatDate, formatRating, tierLabel, WEBSITE_LABELS } from "../features/places/utils/format.js";
 
@@ -22,9 +23,9 @@ export function PlaceReportPage() {
 
   return (
     <main className="mx-auto max-w-2xl space-y-6 p-6 text-radar-ink print:p-0">
-      <button type="button" className={`${controlClass} print:hidden`} onClick={() => window.print()}>
+      <Button variant="outline" type="button" className="bg-card max-lg:min-h-11 ` print:hidden`" onClick={() => window.print()}>
         Cetak / simpan PDF
-      </button>
+      </Button>
       <header>
         <p className="text-xs text-radar-muted">Laporan kehadiran digital</p>
         <h1 className="text-2xl font-semibold">{place.title}</h1>
