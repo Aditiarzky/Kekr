@@ -9,6 +9,7 @@ import { SettingsPage } from "../pages/SettingsPage.js";
 import { RegionsPage } from "../pages/RegionsPage.js";
 import { RequestsPage } from "../pages/RequestsPage.js";
 import { BusinessesPage } from "../pages/BusinessesPage.js";
+import { PlaceReportPage } from "../pages/PlaceReportPage.js";
 
 export function AppRoutes() {
   return (
@@ -53,6 +54,7 @@ export function AppRoutes() {
           <Route path="requests" element={<RequestsPage />} />
           <Route path="businesses" element={<BusinessesPage />} />
           <Route path="businesses/:id" element={<BusinessesPage />} />
+          <Route path="businesses/:id/report" element={<PlaceReportPage />} />
           <Route path="*" element={<Navigate to="/dash" replace />} />
         </Route>
       </Route>

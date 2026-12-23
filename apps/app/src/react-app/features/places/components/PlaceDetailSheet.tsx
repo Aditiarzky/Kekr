@@ -28,7 +28,7 @@ export function PlaceDetailSheet({
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" showCloseButton className="max-h-[88svh] overflow-y-auto rounded-none border-radar-border bg-radar-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:hidden">
+      <SheetContent side="bottom" showCloseButton className="max-h-[88svh] overflow-y-auto rounded-none border-radar-border bg-radar-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] lg:hidden">
         <SheetHeader className="px-0 pb-4 pt-0">
           <SheetTitle>Detail usaha</SheetTitle>
         </SheetHeader>

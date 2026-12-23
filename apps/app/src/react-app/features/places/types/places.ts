@@ -11,7 +11,20 @@ export type PlaceWebsiteType =
 
 export type PlaceRegionMatch = "matched" | "unmatched" | "review";
 
+export type DigitalTier = "untouched" | "basic" | "growing" | "mature";
+
+export type PlaceSort = "score_asc" | "score_desc" | "rating_desc" | "reviews_desc" | "name_asc";
+
+export type DigitalBreakdownItem = {
+  key: "website" | "photo" | "hours" | "about" | "phone" | "reviews" | "rating" | "active";
+  points: number;
+  max: number;
+};
+
 export type PlaceItem = {
+  digital_score: number;
+  digital_tier: DigitalTier;
+  digital_breakdown: DigitalBreakdownItem[];
   id: number;
   place_id: string;
   cid: string | null;
@@ -60,6 +73,12 @@ export type PlacesListQuery = {
   region_match?: PlaceRegionMatch;
   watched?: boolean;
   q?: string;
+  has_phone?: boolean;
+  min_rating?: number;
+  incomplete?: boolean;
+  location_uncertain?: boolean;
+  tier?: DigitalTier;
+  sort?: PlaceSort;
   limit?: number;
   cursor?: string;
 };
@@ -72,5 +91,11 @@ export type PlacesListResponse = {
     has_next_page: boolean;
     region_code: string;
     category_id: number;
+    total: number;
+    summary: {
+      total: number;
+      average_score: number;
+      tiers: Record<DigitalTier, number>;
+    };
   };
 };

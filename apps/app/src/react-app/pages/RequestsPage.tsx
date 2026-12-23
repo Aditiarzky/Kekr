@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { TbRefresh } from "react-icons/tb";
+import { TbAlertTriangle, TbRefresh } from "react-icons/tb";
 import { DashboardLayout } from "../features/dashboard/components/DashboardLayout.js";
 import { useCreateRequest, useRequestLists } from "../features/requests/hooks/useRequests.js";
 import { useRunnerStatus } from "../features/dashboard/hooks/useRunnerStatus.js";
@@ -256,6 +256,7 @@ export function RequestsPage() {
                 placeholder="Pilih kategori"
                 showCreateOption={true}
                 onCreateOption={(inputValue) => {
+                  createCategory.reset();
                   setNewCategoryName(inputValue);
                   setShowCategoryDialog(true);
                 }}
@@ -358,7 +359,7 @@ export function RequestsPage() {
         </div>
       </div>
 
-      {showCategoryDialog && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="presentation"><section className="w-full max-w-md border border-radar-border bg-radar-surface p-5" role="dialog" aria-modal="true" aria-labelledby="add-category-title"><h2 id="add-category-title" className="text-lg font-semibold text-radar-ink">Tambah kategori</h2><p className="mt-1 text-sm text-radar-muted">Nama akan diperiksa terlebih dahulu sebelum ditambahkan.</p><label className="mt-4 block text-xs font-medium text-radar-ink">Nama kategori<input autoFocus className="mt-1 h-10 w-full border border-radar-border bg-radar-canvas px-3 text-sm" value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") submitCategory(); }} /></label>{createCategory.error && <p className="mt-3 text-xs text-red-700" role="alert">{createCategory.error.message}</p>}<div className="mt-5 flex justify-end gap-2"><button className="h-9 border border-radar-border px-3 text-sm" type="button" onClick={() => setShowCategoryDialog(false)}>Batal</button><button className="h-9 bg-radar-primary px-3 text-sm font-semibold text-white disabled:opacity-50" type="button" disabled={!newCategoryName.trim() || createCategory.isPending} onClick={submitCategory}>{createCategory.isPending ? "Memeriksa…" : "Tambah kategori"}</button></div></section></div>}
+      {showCategoryDialog && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="presentation"><section className="w-full max-w-md border border-radar-border bg-radar-surface p-5" role="dialog" aria-modal="true" aria-labelledby="add-category-title"><h2 id="add-category-title" className="text-lg font-semibold text-radar-ink">Tambah kategori</h2><p className="mt-1 text-sm text-radar-muted">Nama akan diperiksa terlebih dahulu sebelum ditambahkan.</p><label className="mt-4 block text-xs font-medium text-radar-ink">Nama kategori<input autoFocus className="mt-1 h-10 w-full border border-radar-border bg-radar-canvas px-3 text-sm" value={newCategoryName} onChange={(event) => { createCategory.reset(); setNewCategoryName(event.target.value); }} onKeyDown={(event) => { if (event.key === "Enter") submitCategory(); }} /></label>{createCategory.error && <p className="mt-3 text-xs text-red-700" role="alert">{createCategory.error.message}</p>}<div className="mt-5 flex justify-end gap-2"><button className="h-9 border border-radar-border px-3 text-sm" type="button" onClick={() => { createCategory.reset(); setShowCategoryDialog(false); }}>Batal</button><button className="h-9 bg-radar-primary px-3 text-sm font-semibold text-white disabled:opacity-50" type="button" disabled={!newCategoryName.trim() || createCategory.isPending} onClick={submitCategory}>{createCategory.isPending ? "Memeriksa…" : "Tambah kategori"}</button></div></section></div>}
     </DashboardLayout>
   );
 }
@@ -434,9 +435,14 @@ function RequestRow({ request }: { request: ReturnType<typeof useRequestLists>["
           Request #{request.id} · {request.result_count ?? 0} data
         </p>
         {request.error && (
-          <p className="mt-2 border border-red-300 bg-red-50 p-2 text-xs text-red-800">
-            {request.error}
-          </p>
+          <span
+            className="mt-2 inline-flex size-7 items-center justify-center border border-red-300 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+            role="img"
+            aria-label="Request bermasalah"
+            title="Request bermasalah"
+          >
+            <TbAlertTriangle aria-hidden="true" className="size-4" />
+          </span>
         )}
       </div>
       <span className="text-xs text-radar-muted">

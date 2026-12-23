@@ -1,17 +1,15 @@
 import type { Context } from "hono";
-import { getPlaceDetail, listPlaces, setPlaceWatch, unsetPlaceWatch } from "../services/places.service.js";
+import {
+  exportPlaces,
+  getPlaceDetail,
+  listPlaces,
+  setPlaceWatch,
+  unsetPlaceWatch,
+  type PlaceListFilters,
+} from "../services/places.service.js";
 import type { AppEnv } from "../types.js";
 
-type PlacesQuery = {
-  region_code: string;
-  category_id: number;
-  website_type?: string;
-  region_match?: "matched" | "unmatched" | "review";
-  watched?: "true" | "false";
-  q?: string;
-  cursor?: string;
-  limit?: number;
-};
+type PlacesQuery = PlaceListFilters & { cursor?: string; limit?: number };
 
 export async function getPlacesController(
   c: Context<AppEnv>,
@@ -60,5 +58,17 @@ export async function deletePlaceWatchController(c: Context<AppEnv>, id: number)
       userId: authUser.id,
       isAdmin: authUser.role === "admin",
     }),
+  });
+}
+
+export async function getPlacesExportController(c: Context<AppEnv>, query: PlaceListFilters) {
+  const authUser = c.get("authUser");
+  const csv = await exportPlaces(c.get("db"), query, {
+    userId: authUser.id,
+    isAdmin: authUser.role === "admin",
+  });
+  return c.body(csv, 200, {
+    "Content-Type": "text/csv; charset=utf-8",
+    "Content-Disposition": 'attachment; filename="data-usaha.csv"',
   });
 }

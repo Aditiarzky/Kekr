@@ -398,6 +398,28 @@ describe("catalog API integration", () => {
     expect(body.data.every((category) => !("query_template" in category))).toBe(true);
   });
 
+  it("rejects prohibited category names before moderation or database writes", async () => {
+    for (const name of ["anjing", "anj*ng", "anj1ng", "asu", "bangsat"]) {
+      const response = await app.request(
+        "/api/categories",
+        {
+          method: "POST",
+          headers: {
+            ...sessionHeaders(approvedToken),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ name }),
+        },
+        { ...testEnvironment(), OPENAI_API_KEY: "test-key" },
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        ok: false,
+        error: "Nama kategori mengandung kata yang tidak pantas.",
+      });
+    }
+  });
+
   it("searches active categories by slug or name prefix", async () => {
     const bySlug = await app.request(
       "/api/categories?q=stable",

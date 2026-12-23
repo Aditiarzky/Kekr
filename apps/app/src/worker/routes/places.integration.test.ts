@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 
@@ -30,7 +33,8 @@ describe("places API integration", () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    client = createClient({ url: "file::memory:" });
+    // Berkas sementara: transaksi libSQL membuka koneksi baru, sehingga :memory: hilang.
+    client = createClient({ url: `file:${join(mkdtempSync(join(tmpdir(), "places-")), "test.db")}` });
     db = drizzle(client, { schema });
     mocks.createDatabase.mockReturnValue(db);
 
@@ -78,6 +82,15 @@ describe("places API integration", () => {
         place_id INTEGER NOT NULL,
         created_at INTEGER NOT NULL DEFAULT (unixepoch()),
         PRIMARY KEY (user_id, place_id)
+      );
+      CREATE TABLE settings (
+        key TEXT PRIMARY KEY, value TEXT NOT NULL, description TEXT,
+        updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+      );
+      CREATE TABLE usage_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, kind TEXT NOT NULL,
+        amount INTEGER NOT NULL DEFAULT 1, period TEXT NOT NULL, ref_job_id INTEGER,
+        created_at INTEGER NOT NULL DEFAULT (unixepoch())
       );
       CREATE TABLE places (
         id INTEGER PRIMARY KEY AUTOINCREMENT, place_id TEXT NOT NULL UNIQUE, cid TEXT,
@@ -176,6 +189,36 @@ describe("places API integration", () => {
     };
     expect(nextBody.data.items.map((row) => row.place_id)).toEqual(["p-3"]);
     expect(nextBody.data.next_cursor).toBeNull();
+  });
+
+  it("sorts by digital score across pages and summarizes every result", async () => {
+    const url = "/api/places?region_code=3201&category_id=1&sort=score_desc&limit=2";
+    const first = await app.request(url, { headers: headers(approvedToken) }, env);
+    const firstBody = await first.json() as {
+      data: { items: { place_id: string; digital_score: number }[]; next_cursor: string; summary: unknown };
+    };
+    expect(firstBody.data.items.map((row) => [row.place_id, row.digital_score]))
+      .toEqual([["p-1", 30], ["p-2", 10]]);
+    expect(firstBody.data.summary).toEqual({
+      total: 3,
+      average_score: 13,
+      tiers: { untouched: 2, basic: 1, growing: 0, mature: 0 },
+    });
+    const next = await app.request(`${url}&cursor=${firstBody.data.next_cursor}`, { headers: headers(approvedToken) }, env);
+    const nextBody = await next.json() as { data: { items: { place_id: string }[] } };
+    expect(nextBody.data.items.map((row) => row.place_id)).toEqual(["p-3"]);
+  });
+
+  it("exports CSV and charges the monthly row quota", async () => {
+    await db.insert(schema.settings).values({ key: "quota.export.monthly_rows", value: "4" });
+    const url = "/api/places/export?region_code=3201&category_id=1";
+    const first = await app.request(url, { headers: headers(approvedToken) }, env);
+    expect(first.status).toBe(200);
+    expect((await first.text()).split("\r\n")).toHaveLength(4);
+    const second = await app.request(url, { headers: headers(approvedToken) }, env);
+    expect(second.status).toBe(429);
+    const admin = await app.request(url, { headers: headers(adminToken) }, env);
+    expect(admin.status).toBe(200);
   });
 
   it("applies website and region-match filters", async () => {

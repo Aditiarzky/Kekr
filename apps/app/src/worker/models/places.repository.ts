@@ -8,6 +8,7 @@ import {
   regions,
   userMonitoredRegions,
   userPlaceWatches,
+  users,
 } from "../db/schema.js";
 
 export const placeColumns = {
@@ -127,8 +128,6 @@ export function findPlacesByCoverage(
   db: Database,
   params: {
     coverageIds: number[];
-    cursorId: number | null;
-    limit: number;
     websiteType?: string;
     regionMatch?: string;
     watched?: "true" | "false";
@@ -137,9 +136,6 @@ export function findPlacesByCoverage(
   },
 ) {
   const conditions = [inArray(coveragePlaces.coverageId, params.coverageIds)];
-  if (params.cursorId !== null) {
-    conditions.push(sql`${places.id} > ${params.cursorId}`);
-  }
   if (params.websiteType) {
     conditions.push(eq(places.websiteType, params.websiteType));
   }
@@ -151,6 +147,7 @@ export function findPlacesByCoverage(
     conditions.push(sql`(
       LOWER(${places.title}) LIKE ${needle}
       OR LOWER(COALESCE(${places.address}, '')) LIKE ${needle}
+      OR LOWER(COALESCE(${places.boroughRaw}, '')) LIKE ${needle}
       OR LOWER(COALESCE(${places.categoryRaw}, '')) LIKE ${needle}
     )`);
   }
@@ -159,7 +156,7 @@ export function findPlacesByCoverage(
   }
 
   return db
-    .select(placeColumns)
+    .select({ ...placeColumns, watchedBy: userPlaceWatches.userId })
     .from(places)
     .innerJoin(coveragePlaces, eq(coveragePlaces.placeId, places.id))
     .leftJoin(userPlaceWatches, and(
@@ -168,6 +165,13 @@ export function findPlacesByCoverage(
     ))
     .where(and(...conditions))
     .orderBy(asc(places.id))
-    .limit(params.limit + 1)
     .all();
+}
+
+export function getUserMonthlyExportQuota(db: Database, userId: number) {
+  return db.select({ quota: users.quotaExportMonthly })
+    .from(users)
+    .where(eq(users.id, userId))
+    .get()
+    .then((row) => row?.quota ?? null);
 }

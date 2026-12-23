@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   getPlaceDetailController,
   getPlacesController,
+  getPlacesExportController,
   postPlaceWatchController,
   deletePlaceWatchController,
 } from "../controllers/places.controller.js";
@@ -13,6 +14,7 @@ import { createDatabase } from "../db/index.js";
 import { requireApprovedAccount, requireSession } from "../services/auth-middleware.js";
 import { isSupportedDatabaseUrl } from "../services/health.service.js";
 import type { AppEnv } from "../types.js";
+import { DIGITAL_TIERS } from "../util/digital-score.js";
 
 export const placesRoutes = new Hono<AppEnv>();
 
@@ -59,7 +61,13 @@ const placesQuerySchema = z.object({
     "other",
   ]).optional(),
   region_match: z.enum(["matched", "unmatched", "review"]).optional(),
-  cursor: z.string().trim().min(1).max(512).optional(),
+  has_phone: z.literal("true").optional(),
+  min_rating: z.coerce.number().min(0).max(5).optional(),
+  incomplete: z.literal("true").optional(),
+  location_uncertain: z.literal("true").optional(),
+  tier: z.enum(DIGITAL_TIERS).optional(),
+  sort: z.enum(["score_asc", "score_desc", "rating_desc", "reviews_desc", "name_asc"]).optional(),
+  cursor: z.string().trim().min(1).max(1024).optional(),
   limit: z.coerce.number().int().min(1).max(50).optional(),
 }).strict();
 
@@ -71,6 +79,17 @@ placesRoutes.get(
     }
   }),
   (c) => getPlacesController(c, c.req.valid("query")),
+);
+
+// Harus didaftarkan sebelum "/:id".
+placesRoutes.get(
+  "/export",
+  zValidator("query", placesQuerySchema.omit({ cursor: true, limit: true }), (result, c) => {
+    if (!result.success) {
+      return c.json({ ok: false, error: "Parameter ekspor tidak valid." }, 400);
+    }
+  }),
+  (c) => getPlacesExportController(c, c.req.valid("query")),
 );
 
 placesRoutes.get(
