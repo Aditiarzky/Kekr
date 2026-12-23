@@ -73,6 +73,12 @@ describe("places API integration", () => {
         coverage_id INTEGER NOT NULL, place_id INTEGER NOT NULL,
         PRIMARY KEY (coverage_id, place_id)
       );
+      CREATE TABLE user_place_watches (
+        user_id INTEGER NOT NULL,
+        place_id INTEGER NOT NULL,
+        created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+        PRIMARY KEY (user_id, place_id)
+      );
       CREATE TABLE places (
         id INTEGER PRIMARY KEY AUTOINCREMENT, place_id TEXT NOT NULL UNIQUE, cid TEXT,
         title TEXT NOT NULL, category_raw TEXT, address TEXT, borough_raw TEXT,
@@ -283,5 +289,55 @@ describe("places API integration", () => {
       env,
     );
     expect(anonymous.status).toBe(401);
+  });
+
+  it("watches and unwatches a place idempotently", async () => {
+    const firstWatch = await app.request(
+      "/api/places/1/watch",
+      { method: "POST", headers: headers(approvedToken) },
+      env,
+    );
+    expect(firstWatch.status).toBe(200);
+    expect(await firstWatch.json()).toMatchObject({
+      ok: true,
+      data: { place_id: 1, is_watched: true },
+    });
+
+    const repeatedWatch = await app.request(
+      "/api/places/1/watch",
+      { method: "POST", headers: headers(approvedToken) },
+      env,
+    );
+    expect(repeatedWatch.status).toBe(200);
+
+    const watchedList = await app.request(
+      "/api/places?region_code=3201&category_id=1&watched=true",
+      { headers: headers(approvedToken) },
+      env,
+    );
+    expect(watchedList.status).toBe(200);
+    const watchedBody = await watchedList.json() as {
+      data: { items: Array<{ place_id: string; is_watched: boolean }> };
+    };
+    expect(watchedBody.data.items.map((item) => item.place_id)).toEqual(["p-1"]);
+    expect(watchedBody.data.items[0]?.is_watched).toBe(true);
+
+    const unwatch = await app.request(
+      "/api/places/1/watch",
+      { method: "DELETE", headers: headers(approvedToken) },
+      env,
+    );
+    expect(unwatch.status).toBe(200);
+    expect(await unwatch.json()).toMatchObject({
+      ok: true,
+      data: { place_id: 1, is_watched: false },
+    });
+
+    const repeatedUnwatch = await app.request(
+      "/api/places/1/watch",
+      { method: "DELETE", headers: headers(approvedToken) },
+      env,
+    );
+    expect(repeatedUnwatch.status).toBe(200);
   });
 });

@@ -6,6 +6,9 @@ import {
   findPlaceById,
   findPlacesByCoverage,
   isRegionMonitored,
+  isPlaceWatched,
+  insertPlaceWatch,
+  deletePlaceWatch,
 } from "../models/places.repository.js";
 import { findActiveCategoryById, findRegionByCode } from "../models/catalog.repository.js";
 import { decodeCursor, encodeCursor } from "../util/cursor.js";
@@ -17,6 +20,8 @@ export async function listPlaces(
     category_id?: number;
     website_type?: string;
     region_match?: string;
+    watched?: "true" | "false";
+    q?: string;
     cursor?: string;
     limit?: number;
   },
@@ -68,6 +73,9 @@ export async function listPlaces(
     limit,
     websiteType: query.website_type,
     regionMatch: query.region_match,
+    watched: query.watched,
+    q: query.q,
+    userId: access.userId,
   });
 
   const hasMore = rows.length > limit;
@@ -79,11 +87,16 @@ export async function listPlaces(
         category_id: query.category_id,
         website_type: query.website_type ?? null,
         region_match: query.region_match ?? null,
+        watched: query.watched ?? null,
+        q: query.q ?? null,
       })
     : null;
 
   return {
-    items: items.map(toPlaceResponse),
+    items: await Promise.all(items.map(async (place) => ({
+      ...toPlaceResponse(place),
+      is_watched: await isPlaceWatched(db, access.userId, place.id),
+    }))),
     next_cursor: nextCursor,
     has_next_page: hasMore,
     region_code: query.region_code,
@@ -114,8 +127,50 @@ export async function getPlaceDetail(
 
   return {
     ...toPlaceResponse(place),
+    is_watched: await isPlaceWatched(db, access.userId, id),
     coverages: await findPlaceCoverageDetails(db, id),
   };
+}
+
+export async function setPlaceWatch(
+  db: Database,
+  placeId: number,
+  access: { userId: number; isAdmin: boolean },
+) {
+  await assertPlaceAccess(db, placeId, access);
+  await insertPlaceWatch(db, access.userId, placeId);
+  return { place_id: placeId, is_watched: true };
+}
+
+export async function unsetPlaceWatch(
+  db: Database,
+  placeId: number,
+  access: { userId: number; isAdmin: boolean },
+) {
+  await assertPlaceAccess(db, placeId, access);
+  await deletePlaceWatch(db, access.userId, placeId);
+  return { place_id: placeId, is_watched: false };
+}
+
+async function assertPlaceAccess(
+  db: Database,
+  placeId: number,
+  access: { userId: number; isAdmin: boolean },
+) {
+  const place = await findPlaceById(db, placeId);
+  if (!place) throw new HTTPException(404, { message: "Usaha tidak ditemukan." });
+  if (access.isAdmin) return;
+
+  let regencyCode = place.regencyCode;
+  if (!regencyCode && place.regionCode) {
+    const placeRegion = await findRegionByCode(db, place.regionCode);
+    regencyCode = placeRegion?.level === 2
+      ? placeRegion.code
+      : placeRegion?.parentCode ?? null;
+  }
+  if (!regencyCode || !(await isRegionMonitored(db, access.userId, regencyCode))) {
+    throw new HTTPException(404, { message: "Usaha tidak ditemukan." });
+  }
 }
 
 function decodePlaceCursor(
@@ -125,6 +180,8 @@ function decodePlaceCursor(
     category_id?: number;
     website_type?: string;
     region_match?: string;
+    watched?: "true" | "false";
+    q?: string;
   },
 ) {
   let cursor: {
@@ -133,6 +190,8 @@ function decodePlaceCursor(
     category_id?: unknown;
     website_type?: unknown;
     region_match?: unknown;
+    watched?: unknown;
+    q?: unknown;
   };
   try {
     cursor = decodeCursor<typeof cursor>(value);
@@ -147,7 +206,9 @@ function decodePlaceCursor(
     cursor.region_code !== query.region_code ||
     cursor.category_id !== query.category_id ||
     cursor.website_type !== (query.website_type ?? null) ||
-    cursor.region_match !== (query.region_match ?? null)
+    cursor.region_match !== (query.region_match ?? null) ||
+    cursor.watched !== (query.watched ?? null) ||
+    cursor.q !== (query.q ?? null)
   ) {
     throw new HTTPException(400, { message: "Cursor tidak valid." });
   }

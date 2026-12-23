@@ -7,6 +7,7 @@ import {
   places,
   regions,
   userMonitoredRegions,
+  userPlaceWatches,
 } from "../db/schema.js";
 
 export const placeColumns = {
@@ -40,6 +41,33 @@ export type PlaceRow = typeof places.$inferSelect;
 
 export function findPlaceById(db: Database, id: number) {
   return db.select(placeColumns).from(places).where(eq(places.id, id)).get();
+}
+
+export function isPlaceWatched(db: Database, userId: number, placeId: number) {
+  return db
+    .select({ placeId: userPlaceWatches.placeId })
+    .from(userPlaceWatches)
+    .where(and(
+      eq(userPlaceWatches.userId, userId),
+      eq(userPlaceWatches.placeId, placeId),
+    ))
+    .get()
+    .then(Boolean);
+}
+
+export function insertPlaceWatch(db: Database, userId: number, placeId: number) {
+  return db.insert(userPlaceWatches).values({ userId, placeId })
+    .onConflictDoNothing()
+    .run();
+}
+
+export function deletePlaceWatch(db: Database, userId: number, placeId: number) {
+  return db.delete(userPlaceWatches)
+    .where(and(
+      eq(userPlaceWatches.userId, userId),
+      eq(userPlaceWatches.placeId, placeId),
+    ))
+    .run();
 }
 
 export function isRegionMonitored(
@@ -103,6 +131,9 @@ export function findPlacesByCoverage(
     limit: number;
     websiteType?: string;
     regionMatch?: string;
+    watched?: "true" | "false";
+    q?: string;
+    userId: number;
   },
 ) {
   const conditions = [inArray(coveragePlaces.coverageId, params.coverageIds)];
@@ -115,11 +146,26 @@ export function findPlacesByCoverage(
   if (params.regionMatch) {
     conditions.push(eq(places.regionMatch, params.regionMatch));
   }
+  if (params.q?.trim()) {
+    const needle = `%${params.q.trim().toLowerCase()}%`;
+    conditions.push(sql`(
+      LOWER(${places.title}) LIKE ${needle}
+      OR LOWER(COALESCE(${places.address}, '')) LIKE ${needle}
+      OR LOWER(COALESCE(${places.categoryRaw}, '')) LIKE ${needle}
+    )`);
+  }
+  if (params.watched === "true") {
+    conditions.push(eq(userPlaceWatches.userId, params.userId));
+  }
 
   return db
     .select(placeColumns)
     .from(places)
     .innerJoin(coveragePlaces, eq(coveragePlaces.placeId, places.id))
+    .leftJoin(userPlaceWatches, and(
+      eq(userPlaceWatches.placeId, places.id),
+      eq(userPlaceWatches.userId, params.userId),
+    ))
     .where(and(...conditions))
     .orderBy(asc(places.id))
     .limit(params.limit + 1)

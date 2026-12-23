@@ -6,6 +6,8 @@ import { z } from "zod";
 import {
   getPlaceDetailController,
   getPlacesController,
+  postPlaceWatchController,
+  deletePlaceWatchController,
 } from "../controllers/places.controller.js";
 import { createDatabase } from "../db/index.js";
 import { requireApprovedAccount, requireSession } from "../services/auth-middleware.js";
@@ -43,6 +45,8 @@ placesRoutes.use("*", requireDatabase, requireSession, requireApprovedAccount);
 const placesQuerySchema = z.object({
   region_code: z.string().trim().min(1).max(32),
   category_id: z.coerce.number().int().positive(),
+  q: z.string().trim().min(1).max(120).optional(),
+  watched: z.enum(["true", "false"]).optional(),
   website_type: z.enum([
     "none",
     "website",
@@ -73,4 +77,20 @@ placesRoutes.get(
   "/:id",
   zValidator("param", z.object({ id: z.coerce.number().int().positive() })),
   (c) => getPlaceDetailController(c, c.req.valid("param").id),
+);
+
+const placeWatchParamSchema = z.object({
+  id: z.coerce.number().int().positive(),
+});
+
+placesRoutes.post(
+  "/:id/watch",
+  zValidator("param", placeWatchParamSchema),
+  (c) => postPlaceWatchController(c, c.req.valid("param").id),
+);
+
+placesRoutes.delete(
+  "/:id/watch",
+  zValidator("param", placeWatchParamSchema),
+  (c) => deletePlaceWatchController(c, c.req.valid("param").id),
 );
